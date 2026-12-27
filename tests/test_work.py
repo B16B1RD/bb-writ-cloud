@@ -1,11 +1,9 @@
 """担当の貸し出しと外部操作の記録（scripts/work.py）: 二重書き込みの拒否、旧担当の停止、結果が分からない操作の照合。"""
 
-import errno
 import hashlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
