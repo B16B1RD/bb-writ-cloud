@@ -1,11 +1,13 @@
-"""PATH の先頭の git が Claude Code の包みなら、素の git で仕込みが走ることまで確かめるテストを飛ばす理由（REASON）を持つ。
+"""PATH の先頭の git が Claude Code の包みなら、包みの下で成り立たない確かめを飛ばす理由（REASON）を持つ。
 
 クラウドのスレッドでは、Claude Code が ~/.claude/rm-guard/<id>/git にシェルスクリプトの包みを置く。包みは git status などの読み取りで、
-リポジトリの hooks・fsmonitor・filter を走らせないので、「仕込みが素の git では走る」という前提を確かめるテストが、変更に関係なく落ちる。
+リポジトリの設定が決める hooks・fsmonitor・filter（git-lfs などを除く）を走らせない。このため、仕込みが素の git では走ることの確かめ
+（test_work.py の 4 件）と、work.py の片付けの git が filter を通すことの確かめ（test_parallel.py の 1 件）が、変更に関係なく落ちる。
+テストは、包みの下でも成り立つ確かめを済ませてから、その直前で飛ばす。
 包みは道筋で見分ける。振る舞い（仕込みが走るか）で見分けると、git や work.py の別の不具合で走らないときまで黙って飛ばす。
 """
 import shutil
 from pathlib import Path
 
-REASON = ("git が Claude Code の包み（rm-guard）で、読み取りの git がリポジトリの hooks・fsmonitor・filter を走らせない"
+REASON = ("git が Claude Code の包み（rm-guard）で、読み取りの git がリポジトリの設定の hooks・fsmonitor・filter（git-lfs などを除く）を走らせない"
           if "rm-guard" in Path(shutil.which("git") or "").parts else None)

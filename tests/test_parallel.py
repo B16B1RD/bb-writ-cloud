@@ -1839,7 +1839,6 @@ class TestParallel(unittest.TestCase):
         self.w('task', 'cleanup', '--dir', a['dir'], '--token', a['token'], '--saved', 'main')
         self.assertFalse(d.exists())
 
-    @unittest.skipIf(git_guard.REASON, git_guard.REASON)
     def test_cleanup_runs_no_filter_on_files_with_no_flag_while_it_checks_flagged_files(self):
         """片付けがフラグの付いたファイルを中身で比べる間、フラグの無い追跡ファイルの中身の比べ（clean フィルタ）を起こさない（フラグ付きの
         ファイルが 1 つあるだけで、フラグの無いファイルの全部にフィルタが走り、その required のフィルタが失敗すると片付けが拒まれた）。
@@ -1868,6 +1867,9 @@ class TestParallel(unittest.TestCase):
         self.assertEqual(ran(), set(), '手引きの status の見方で、フィルタが走った（テストの準備の失敗）')
         self.w('task', 'cleanup', '--dir', a['dir'], '--token', a['token'], '--saved', 'main')
         self.assertFalse(d.exists())
+        if git_guard.REASON:
+            self.assertLessEqual(ran(), {'a.bin'}, f'片付けの間にフィルタが走ったファイル: {sorted(ran())}')  # フラグの無いファイルには走らない
+            self.skipTest(git_guard.REASON)
         self.assertEqual(ran(), {'a.bin'}, f'片付けの間にフィルタが走ったファイル: {sorted(ran())}')
 
     def test_cleanup_keeps_a_flagged_file_whose_only_change_is_its_line_endings(self):
