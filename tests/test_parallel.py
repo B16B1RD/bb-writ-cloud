@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
+import git_guard  # noqa: E402  git の包みがあるときに飛ばす理由（tests/git_guard.py）
 import tempfile
 import time
 import unittest
@@ -1866,6 +1867,9 @@ class TestParallel(unittest.TestCase):
         self.assertEqual(ran(), set(), '手引きの status の見方で、フィルタが走った（テストの準備の失敗）')
         self.w('task', 'cleanup', '--dir', a['dir'], '--token', a['token'], '--saved', 'main')
         self.assertFalse(d.exists())
+        if git_guard.REASON:
+            self.assertLessEqual(ran(), {'a.bin'}, f'片付けの間にフィルタが走ったファイル: {sorted(ran())}')  # フラグの無いファイルには走らない
+            self.skipTest(git_guard.REASON)
         self.assertEqual(ran(), {'a.bin'}, f'片付けの間にフィルタが走ったファイル: {sorted(ran())}')
 
     def test_cleanup_keeps_a_flagged_file_whose_only_change_is_its_line_endings(self):

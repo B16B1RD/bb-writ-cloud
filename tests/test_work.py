@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
+import git_guard  # noqa: E402  git の包みがあるときに飛ばす理由（tests/git_guard.py）
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
 
@@ -3365,12 +3366,15 @@ class TestQuietGit(unittest.TestCase):
                     rc, out = self.work("task", "cleanup", "--dir", str(wt), "--token", token, "--saved", saved)
                     self.assertFalse(self.marker.exists(), (case, out))  # 印を先に見る（落ちた理由が読めるように）
                     self.assertEqual(rc, expected[case], (case, out))
-                    if wt.exists():  # 仕込みが本物であることの確かめ（片付けで作業場所が消えた段は、素の status を動かせない）
+                    # 仕込みが本物であることの確かめ（片付けで作業場所が消えた段は、素の status を動かせない。git の包みの下では、ループの後で飛ばす）
+                    if wt.exists() and not git_guard.REASON:
                         subprocess.run(["git", "status", "--porcelain"], cwd=wt, env=self.env, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
                         self.assertTrue(self.marker.exists(), case)
                 finally:  # 次の段に設定を残さない
                     for key in ("core.fsmonitor", "core.hooksPath", "extensions.worktreeConfig"):
                         subprocess.run(["git", "config", "--unset", key], cwd=self.repo, env=self.env, capture_output=True)
+        if git_guard.REASON:
+            self.skipTest(git_guard.REASON)
 
     def test_integrate_runs_no_git_command_from_a_nested_repository(self):
         # 統合の前の確かめ（clean(a.dir, child=True)）も、子が gitlink にした入れ子のリポジトリの設定を読まない
@@ -3393,6 +3397,8 @@ class TestQuietGit(unittest.TestCase):
         rc, out = self.work("integrate", "--dir", str(wt), "--token", token, "--expected", target, "--verified", head)
         self.assertEqual(rc, 0, out)  # 統合まで進んだ
         self.assertFalse(self.marker.exists(), out)
+        if git_guard.REASON:
+            self.skipTest(git_guard.REASON)
         subprocess.run(["git", "status", "--porcelain"], cwd=wt, env=self.env, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         self.assertTrue(self.marker.exists())  # 仕込みが本物であることの確かめ（素の status は走らせる）
 
@@ -3419,6 +3425,8 @@ class TestQuietGit(unittest.TestCase):
         rc, out = self.work("task", "cleanup", "--dir", str(wt), "--token", token, "--saved", "main")
         self.assertFalse(self.marker.exists(), f"片付けの間に、子が config.worktree に置いた fsmonitor が走った: {out}")  # 印を先に見る
         self.assertEqual((rc, out.get("reason")), (6, self.HIDDEN))  # フラグを外して見る status まで進んだ
+        if git_guard.REASON:
+            self.skipTest(git_guard.REASON)
         subprocess.run(["git", "status", "--porcelain"], cwd=wt, env=self.env, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         self.assertTrue(self.marker.exists())  # 仕込みが本物であることの確かめ（素の status は走らせる）
 
@@ -3442,6 +3450,8 @@ class TestQuietGit(unittest.TestCase):
         rc, out = self.work("task", "cleanup", "--dir", str(wt), "--token", token, "--saved", "main")
         self.assertFalse(self.marker.exists(), f"片付けの間に、入れ子のリポジトリの filter が走った: {out}")  # 印を先に見る
         self.assertEqual((rc, out.get("reason")), (6, self.HIDDEN))  # フラグを外して見る status まで進んだ
+        if git_guard.REASON:
+            self.skipTest(git_guard.REASON)
         subprocess.run(["git", "status", "--porcelain"], cwd=wt, env=self.env, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         self.assertTrue(self.marker.exists())  # 仕込みが本物であることの確かめ（素の status は走らせる）
 
