@@ -11,7 +11,7 @@
   work.py integrate --dir <作業場所> --token <t> --expected <統合先の commit> --verified <作業場所の commit> [--not-run <理由>]
   work.py op begin|run|done|pending --dir <作業場所> --token <t> --key <種類:対象> --what <何をするか> [--from <場所>]
       [--verified <c>] [--reviewed <c>|none:<理由>] [--delta 低:<理由>] [--risk 低|中|高:<理由>] [--not-run <理由>] [-- <コマンド>]
-  work.py ci --dir <作業場所> [--seconds <秒>]   HEAD の GitHub Actions を待つ（0 成功、3 まだ、6 失敗）
+  work.py ci --dir <作業場所> [--seconds <秒>]   HEAD の GitHub Actions を待つ（0 成功、3 まだか実行が無い、6 失敗）
   work.py check --dir <作業場所> [--from <場所>]
 
 op run は、関門を通ったときだけコマンドを（シェルを通さずに）実行し、終了コードと出力の末尾を記録する。種類は push・pr・comment・merge・
@@ -487,17 +487,18 @@ CI_OK = {"success", "skipped", "neutral"}
 
 
 def ci_wait(a) -> tuple:
-    """HEAD の GitHub Actions が全部終わるまで、上限まで待つ。(結果, 終了コード 0 成功 / 3 まだ / 5 読めない / 6 失敗)。
-    実行が 1 つも無いか読めない間は、push の直後の遅れと一時の失敗を見込んで 1 分だけ見直す。"""
+    """HEAD の GitHub Actions が全部終わるまで、上限まで待つ。(結果, 終了コード 0 成功 / 3 まだか実行が無い / 5 読めない / 6 失敗)。
+    実行が 1 つ見えるまでは、push の直後の遅れと一時の失敗を見込んで 1 分だけ見直す。"""
     here, head = account(a.dir), commit_of(a.dir, "HEAD")
     if not here["github"] or not head:
         return {"ok": False, "reason": "origin が github.com でないか、HEAD が無い"}, 2
-    began, runs = time.monotonic(), []
+    began, runs, limit = time.monotonic(), [], min(a.seconds, 60)
     while True:
         rc, got, err = gh_api(a.dir, f"repos/{here['repo']}/actions/runs?head_sha={head}&per_page=100")
         runs = got.get("workflow_runs") if rc == 0 and isinstance(got, dict) else None
         waited = time.monotonic() - began
-        limit = a.seconds if runs else min(a.seconds, 60)
+        if runs:
+            limit = a.seconds  # 後で 1 回だけ空や読み取り失敗が返っても、戻さない
         if runs is None and waited >= limit:
             return {"ok": False, "commit": head, "reason": f"CI の実行を読めない: {err}"}, 5
         if runs and all(r.get("status") == "completed" for r in runs):
