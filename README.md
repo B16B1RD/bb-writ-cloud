@@ -1,18 +1,15 @@
 # bb-writ-cloud
 
-Claude の [Projects](https://code.claude.com/docs/en/claude-projects) のクラウドのスレッドで使う、開発用のスキル集です。「直して」「作って」「調べて」という普通の依頼を受け、実物で確かめた証拠を付けた draft PR か、根拠付きの答えを返します。
+[bb-writ](https://github.com/B16B1RD/bb-writ) を、Claude Desktop の Code モードの [Projects](https://code.claude.com/docs/en/claude-projects) で使えるようにしたプラグインです。「直して」「作って」「調べて」という普通の依頼を受け、クラウドのスレッドの中で実装・審査・確認まで進めて、証拠を付けた draft PR か根拠付きの答えを返します。
 
-[bb-writ](https://github.com/B16B1RD/bb-writ) の判断の規則を引き継いでいます。bb-writ と違い、手元のログインの設定や補助スクリプトは必要ありません。
-
-> [!NOTE]
-> 0.1.0 は最初の試作です。手元の Claude Code で、クラウドの制限をまねた環境でだけ試しました。Projects のスレッドではまだ動かしていないので、下の「できること」は設計上の動作です。
+bb-writ の 39 本のスキルを、18 本の原則を含めて全部使えます。専用のログインの準備は要りません。
 
 ## できること
 
-- **範囲を決めて直す**：依頼の範囲の中だけを直し、範囲の外の欠陥は Issue の候補として返します。
-- **届ける前に審査する**：作業の経緯を知らないサブエージェントが、変更の危険度に応じて 1〜2 人で審査します。文書の言い換えのような危険度の低い変更では省きます。
-- **PR に記録を残す**：VM が消えても続けられるように、目的・確認・審査の結果を draft PR の本文に書きます。
-- **GitHub を REST で操作する**：クラウドで 403 になる `gh pr`・`gh issue` の代わりに `gh api` を使います。
+- **依頼を最後まで進める**：入口 `bb-writ` が手引きと原則を選び、実装を書く子に任せ、結果を実物で確かめます。
+- **分からないことを先に見つける**：`unknowns` が、作り始める前に見落としと決めるべきことを洗い出します。
+- **届ける前に審査する**：作業の経緯を知らない審査役と監査役が、変更の危険度に応じて確かめます。監査役が認めた commit でなければ、push と PR の関門を通りません。
+- **途中の作業を残す**：単位ごとに作業ブランチへ push し、作業の記録を「[作業中]」の draft PR に写します。VM が消えても、別のスレッドがその PR から続けられます。
 
 Ready 化・マージ・リリース・コメントの投稿・Issue の起票は、依頼に書いたときだけ行います。
 
@@ -38,17 +35,33 @@ claude plugin disable bb-writ-cloud@synced
 
 ## 使い方
 
-プロジェクトの会話に、普段の言葉で依頼を書きます。
+プロジェクトの指示に次の 1 文を書いておくと、普通の依頼が入口から始まります。
+
+> 技術的な仕事は、まず `bb-writ-cloud:bb-writ` スキルを使って始める。
+
+あとはプロジェクトの会話に、普段の言葉で依頼を書きます。
 
 > Issue #12 を直して
 
-スレッドの最初のツール呼び出しに `bb-writ-cloud:start` が出れば、読み込めています。出なければ、依頼に「`bb-writ-cloud:start` を使って」と添えます。
+作る前に考えを整理したいときは、`unknowns` を名指しします。
+
+> `bb-writ-cloud:unknowns` 検索機能を作り直したい。何を決めておくべき？
+
+## bb-writ との違い
+
+| 項目 | bb-writ | bb-writ-cloud |
+|---|---|---|
+| 子のログイン | 専用のログインを用意する | スレッドの認証をそのまま使う |
+| 審査役のモデル | 別の会社の CLI も使える | Claude だけ。2 人目は別の Claude のモデルにする |
+| 読み取り専用の子 | OS の sandbox の中で動かす | 作業ツリーの使い捨ての写しの中で動かす |
+| 途中の作業 | 手元の PC に残る | 作業ブランチと「[作業中]」の draft PR に残す |
+| GitHub の操作 | `gh pr` など | `gh api`（クラウドの接続は GraphQL を通さない） |
 
 ## 制限
 
-- 審査役の書き込みを OS の sandbox では止めません。審査の前後で、commit と作業ツリーが同じかを確かめます。
-- main への push を機械では止めません。GitHub のブランチ保護を設定してください。
-- 審査に使うモデルは Claude だけです。
+- 読み取り専用の子が写しの外へ書くことは、OS では止まりません。対象の作業ツリーが変わったときは、その子の結果を関門に数えません。
+- 関門を通さない `git push` や PR の作成は、普段の書き方のものを hook で拒否します。スクリプトの中に書いた push などは止まりません。main は GitHub のブランチ保護で守ってください。
+- 公開リポジトリでは、「[作業中]」の PR に写す作業の記録も公開されます。
 - スレッドが作った PR では、Projects の [auto-fix](https://code.claude.com/docs/en/claude-code-on-the-web#auto-fix-pull-requests) が既定で有効です。CI の失敗やレビューに、依頼を待たずに対応することがあります。
 
 ## 開発
@@ -56,9 +69,9 @@ claude plugin disable bb-writ-cloud@synced
 取り決めは [AGENTS.md](AGENTS.md) にあります。テストは次のコマンドで流します。
 
 ```bash
-python3 -B -m unittest discover -s tests
+python3 -B tests/run.py
 ```
 
 ## ライセンス
 
-[MIT](LICENSE) です。もとにしたソフトウェアは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に書いています。
+[MIT](LICENSE) です。もとにしたものは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に書いています。

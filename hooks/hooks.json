@@ -1,0 +1,17 @@
+{
+  "description": "bb-writ-cloud: 入口を呼んだスレッドと launcher の子で、関門（work.py op run・save）を通さない push・PR・マージ・リリースを拒否する（判定は scripts/push_guard.py）",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/scripts/push_guard.py\"; [ -r \"$f\" ] || exit 0; exec python3 -B \"$f\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

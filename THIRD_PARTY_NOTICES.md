@@ -1,15 +1,16 @@
 # Third-party notices
 
-bb-writ-cloud の一部は、次のソフトウェアをもとに書き直している。
+bb-writ-cloud は [bb-writ](https://github.com/B16B1RD/bb-writ)（MIT、同じ作者）をクラウドのスレッド向けに書き直したもので、bb-writ と同じく、一部は次のソフトウェアと文章をもとにしている。
 
 ## pstack
 
 - 出典: https://github.com/cursor/plugins/tree/main/pstack（参照した時点の commit 182f2ce414e8、2026-10-16）
 - 作者: Lauren Tan（poteto）
 - ライセンス: MIT（下に原文）
-- もとにしたもの（bb-writ で日本語に書き直した文を引き継いだ）:
-  - 原則 7 本（`skills/principle-` の attack-the-premise・fix-root-causes・laziness-protocol・model-the-domain・prove-it-works・subtract-before-you-add・test-behavior-not-implementation）
-  - 入口が依頼を読んで手引きを選ぶ形と、`review` の審査の考え方
+- もとにしたもの:
+  - 原則 12 本（`skills/principle-` の attack-the-premise・encode-lessons-in-structure・experience-first・fix-root-causes・foundational-thinking・laziness-protocol・model-the-domain・never-block-on-the-human・prove-it-works・sequence-verifiable-units・subtract-before-you-add・test-behavior-not-implementation）。CLI ハーネス向けに日本語で書き直した
+  - 入口が依頼を読んで手引きを選ぶ形（pstack の `poteto-mode`）
+  - `correct`・`create-verification-skill`・`create-formal-verification-skill`・`interrogate`・`reflect` の考え方と名前（`create-formal-verification-skill` は 2026-10-30 に 0.15.36 を参照）
 
 ```
 MIT License
@@ -34,3 +35,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## A Field Guide to Fable: Finding Your Unknowns
+
+- 出典: https://x.com/trq212/status/2073100352921215386
+- 作者: Thariq Shihipar
+- もとにしたもの: `unknowns`・`explore` の、分からないことを先に見つける進め方の考え方
