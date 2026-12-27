@@ -4,7 +4,7 @@
 - 入口 bb-writ か本体 conduct を呼んだスレッドで、Bash の git push・gh pr create/merge/ready・gh release create と、gh api で PR・マージ・
   リリース・ref・ファイルを書く呼び出しを拒否する。
 - 同じスレッドで、GitHub の接続の道具（MCP）が PR・マージ・ファイルを書く呼び出しを、work.py op begin で始めた操作が無ければ拒否する。
-- launcher の子（環境変数 BB_WRIT_CHILD=1）では、入口を呼んだかによらず、上の操作をすべて拒否する。
+- 同じスレッドの `Agent` の子（hook の入力に agent_id がある）では、始めた操作があっても、上の操作をすべて拒否する。
 
 op run と save の中の push は Bash を通らないので、ここには来ない。入口を呼んでいないスレッドと、判定できない入力は通す。
 忘れて飛ばすのを止めるためのもので、普段の書き方（連結、複数行の引用符、heredoc、前置きの代入、env・timeout などの包み）だけを読む。
@@ -295,7 +295,7 @@ def dry_or_help(args: list) -> bool:
 REASON = ("bb-writ-cloud: 外に出す操作は `playbook-deliver` のとおりに行う。途中の保存は work.py save、届ける push・PR・マージ・リリースは "
           "work.py op run（審査・監査役・作業の記録が揃ってから）。GitHub の接続の道具を使うときは、先に work.py op begin を通す。"
           "work.py を実行できなければ、出さずにエラーを利用者に返す。")
-CHILD_REASON = "bb-writ-cloud: launcher の子は、push・PR・マージなど外への操作をしない。結果を報告に書き、親に任せる。"
+CHILD_REASON = "bb-writ-cloud: 子は、push・PR・マージなど外への操作をしない。結果を報告に書き、親に任せる。"
 MCP_WRITE = re.compile(r"mcp__.*__(create_pull_request|update_pull_request|merge_pull_request|update_pull_request_branch|push_files|create_or_update_file|"
                        r"delete_file|create_branch|create_release)(_\w+)?")
 
@@ -351,15 +351,16 @@ def entry_in(row: dict) -> bool:
 
 
 def main() -> int:
-    child = os.environ.get("BB_WRIT_CHILD") == "1"
+    child = False
     try:
         d = json.load(sys.stdin)
+        child = bool(d.get("agent_id"))  # Agent ツールの子の中で起きた呼び出しにだけ付く
         tool = d.get("tool_name") or ""
         if tool == "Bash":
             stop = outward((d.get("tool_input") or {}).get("command") or "")
         else:
             stop = bool(MCP_WRITE.fullmatch(tool)) and (child or not begun())
-        if not stop or not (child or used_entry(d.get("transcript_path"))):
+        if not stop or not used_entry(d.get("transcript_path")):
             return 0
     except Exception:
         return 0

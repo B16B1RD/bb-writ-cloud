@@ -275,10 +275,10 @@ class TestPushGuard(unittest.TestCase):
             with self.subTest(name):
                 self.assertIsNone(self.run_guard(None, None, raw=raw))
 
-    def guard(self, tool, given, marks=(BY_SKILL_TOOL,), **env):
-        stdin = json.dumps({"tool_name": tool, "transcript_path": self.transcript(*marks), "tool_input": given})
+    def guard(self, tool, given, marks=(BY_SKILL_TOOL,), **more):
+        stdin = json.dumps({**more, "tool_name": tool, "transcript_path": self.transcript(*marks), "tool_input": given})
         p = subprocess.run([sys.executable, "-B", str(GUARD)], input=stdin, capture_output=True, text=True, timeout=30,
-                           env={**os.environ, "BB_WRIT_STATE_DIR": str(Path(self.tmp.name) / "state"), **env})
+                           env={**os.environ, "BB_WRIT_STATE_DIR": str(Path(self.tmp.name) / "state")})
         self.assertEqual(p.returncode, 0, p.stderr)
         return bool(p.stdout.strip())
 
@@ -295,9 +295,9 @@ class TestPushGuard(unittest.TestCase):
             with self.subTest(c):
                 self.assertFalse(self.guard("Bash", {"command": c}))
 
-    def test_a_child_of_the_launcher_cannot_publish_even_without_the_entry(self):
-        self.assertTrue(self.guard("Bash", {"command": "git push"}, marks=(), BB_WRIT_CHILD="1"))
-        self.assertFalse(self.guard("Bash", {"command": "git push"}, marks=()))
+    def test_a_child_cannot_publish_in_a_thread_that_used_the_entry(self):
+        self.assertTrue(self.guard("Bash", {"command": "git push"}, agent_id="a1"))
+        self.assertFalse(self.guard("Bash", {"command": "git push"}, marks=(), agent_id="a1"))
 
     def test_a_github_tool_that_writes_needs_a_begun_operation(self):
         tool = "mcp__github__create_pull_request"
@@ -307,7 +307,7 @@ class TestPushGuard(unittest.TestCase):
         ops.parent.mkdir(parents=True)
         ops.write_text(json.dumps({"key": "pr:b", "state": "begun"}) + "\n")
         self.assertFalse(self.guard(tool, {}))
-        self.assertTrue(self.guard(tool, {}, BB_WRIT_CHILD="1"))
+        self.assertTrue(self.guard(tool, {}, agent_id="a1"))
         ops.write_text(ops.read_text() + json.dumps({"key": "pr:b", "state": "done"}) + "\n")
         self.assertTrue(self.guard(tool, {}))
 

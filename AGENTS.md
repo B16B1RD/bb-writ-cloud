@@ -9,8 +9,8 @@ bb-writ を、Claude の Projects のクラウドのスレッドで動く形に�
 
 - 入口は `skills/bb-writ`（本体は `skills/conduct`）と `skills/unknowns`（本体は `skills/explore`）。手引きは `playbook-*`、原則は `principle-*`、委任は `delegate`、審査は `interrogate`。
 - スキルは `skills/<名前>/SKILL.md` の本文だけで届ける。
-- 補助スクリプトは標準ライブラリだけで書く。`scripts/launch.py` は子の起動と報告の検査、`scripts/work.py` は担当・記録・保存・関門、`scripts/push_guard.py` は関門を通さない操作を拒否する hook。
-- 前提にしてよいのは、クラウドの VM にあるもの（`claude`・`python3`・`git`・`gh`）だけ。ほかの会社の CLI、OS の sandbox、手元の設定、GraphQL を使う `gh` のコマンドを前提にしない（`tests/test_distribution.py` が語を見る）。
+- 補助スクリプトは標準ライブラリだけで書く。`scripts/launch.py` は子（`Agent` ツールが動かす）の始まりの用意と、報告の検査・記録、`scripts/work.py` は担当・記録・保存・関門、`scripts/push_guard.py` は関門を通さない操作を拒否する hook。
+- 前提にしてよいのは、クラウドのスレッドにあるもの（`Agent` ツール・`python3`・`git`・`gh`）だけ。ほかの会社の CLI、OS の sandbox、手元の設定、VM の中で起こす `claude -p`、GraphQL を使う `gh` のコマンドを前提にしない（`tests/test_distribution.py` が語を見る）。
 - VM は消える前提で作る。残すものは commit して push するか、PR の本文に書く。
 
 ## 変えるとき

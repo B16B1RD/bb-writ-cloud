@@ -81,7 +81,7 @@ MODELED = {
     "held_lease": "2e230a09eab2bcdd",
     "check_token": "6297f65bcd57f11c",
     "current_lease": "647f2e51dedbbfd9",
-    "claim_at": "6e584714c8f1a164",
+    "claim_at": "37444a79290c7a2a",
     "unclosed_tasks": "c1b08c620e752898",
     "task_command": "b80ba8fbf9a87335",
     "integrate": "cf4ca18d240e3b10",

@@ -697,7 +697,7 @@ def claim_at(r, d, holder, minutes, take_over=True, stopped=None, writer=False):
     old = read(r / 'lease.json')
     if alive(old, now) and old.get('writer') is True:
         return {'ok': False, 'reason': 'launcher が書く子のために持つ担当。書く子は token を照らさずに書き続けるので、動いている間は '
-                '--holder-stopped でも取らない。launcher は子が終われば返す（launcher が KILL されて残ったら、期限が切れるのを待つ）',
+                '--holder-stopped でも取らない。launcher は --finish で返す（呼ばれずに残ったら、期限が切れるのを待つ）',
                 'holder': old.get('holder'), 'expires_in_s': round(float(old['expires_at']) - now)}, 3
     held = run_holder(r)
     if held:  # 担当の期限が切れても（手放されても）、op run のコマンドが動いている間は取らせない。取ると、終わっていない操作をやり直せる。
@@ -1348,7 +1348,7 @@ def op_step(a, r: Path, live, now: float, action: str):
                             + ("（--delta では、この作業場所を --cwd にして立てたものだけを数える）" if delta else "")
                             + "。launcher（launch.py、読み取り専用）で、"
                             "この commit を checkout した未 commit の変更が無い場所を --cwd にして審査役を立て、status が ok で返った記録が要る"
-                            "（Agent ツールなど launcher を通らない子は記録に残らない）。審査が要らない変更なら none:<理由>"
+                            "（launcher を通らない Agent の子は記録に残らない）。審査が要らない変更なら none:<理由>"
                             + not_run_hint(reviewed, a.dir if delta else None)
                             + (f"。{unread}" if unread else "")}, 6)
             reviews = found

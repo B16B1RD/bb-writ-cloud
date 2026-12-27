@@ -14,7 +14,6 @@ import time
 import unittest
 
 WORK = Path(__file__).resolve().parents[1] / 'scripts' / 'work.py'
-LAUNCH = WORK.parent / 'launch.py'
 
 
 class TestParallel(unittest.TestCase):
@@ -66,24 +65,6 @@ class TestParallel(unittest.TestCase):
         with open(place.parent / 'delegations.jsonl', 'a', encoding='utf-8') as f:
             f.write(json.dumps(rec) + '\n')
         return str(out)
-
-    def launch_audit(self, task, cfg=None, flags=('--audit',), stubs=()):
-        """実物の launcher で監査役（--audit）を起動する。PATH には本物の git だけを置き（claude・dotenvx が無い）、設定の置き場は cfg
-        （無ければ空のディレクトリ。専用ログインの無い利用者）。flags で役を変える。stubs の名前は、在るかだけを見られる実行ファイルとして
-        PATH に置く（呼ばれたら 1 で終わり、ほかを呼ばない）。子は起動できずに返る。標準出力の記録を返す。"""
-        t = Path(self.tmp.name)
-        cfg = cfg or Path(tempfile.mkdtemp(dir=t, prefix='cfg-'))
-        bin_ = Path(tempfile.mkdtemp(dir=t, prefix='bin-'))
-        (bin_ / 'git').symlink_to(shutil.which('git'))
-        for name in stubs:
-            (bin_ / name).write_text('#!/bin/sh\nexit 1\n')
-            (bin_ / name).chmod(0o755)
-        prompt = t / 'audit.md'
-        prompt.write_text('返す前の判定をする\n')
-        p = subprocess.run([sys.executable, '-B', str(LAUNCH), '--host', 'claude', '--cwd', task['dir'], '--prompt-file', prompt, *flags],
-                           env={**self.env, 'PATH': str(bin_), 'BB_WRIT_CONFIG_DIR': str(cfg)}, capture_output=True, text=True, timeout=120)
-        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
-        return json.loads(p.stdout)
 
     def integrate(self, task, expected, verified, *more, code=0, audit=True):
         if audit:  # 統合の監査の関門（#97）を試さないテストでは、検証した commit の監査役の記録を先に置く
