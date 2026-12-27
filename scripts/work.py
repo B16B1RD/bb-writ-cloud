@@ -487,7 +487,8 @@ CI_OK = {"success", "skipped", "neutral"}
 
 
 def ci_wait(a) -> tuple:
-    """HEAD の GitHub Actions が全部終わるまで、上限まで待つ。(結果, 終了コード 0 成功 / 3 まだ / 5 読めない / 6 失敗)。"""
+    """HEAD の GitHub Actions が全部終わるまで、上限まで待つ。(結果, 終了コード 0 成功 / 3 まだ / 5 読めない / 6 失敗)。
+    実行が 1 つも無いか読めない間は、push の直後の遅れと一時の失敗を見込んで 1 分だけ見直す。"""
     here, head = account(a.dir), commit_of(a.dir, "HEAD")
     if not here["github"] or not head:
         return {"ok": False, "reason": "origin が github.com でないか、HEAD が無い"}, 2
@@ -496,13 +497,14 @@ def ci_wait(a) -> tuple:
         rc, got, err = gh_api(a.dir, f"repos/{here['repo']}/actions/runs?head_sha={head}&per_page=100")
         runs = got.get("workflow_runs") if rc == 0 and isinstance(got, dict) else None
         waited = time.monotonic() - began
-        if runs is None and waited >= min(a.seconds, 60):  # 一時の失敗は 1 分までやり直す
+        limit = a.seconds if runs else min(a.seconds, 60)
+        if runs is None and waited >= limit:
             return {"ok": False, "commit": head, "reason": f"CI の実行を読めない: {err}"}, 5
         if runs and all(r.get("status") == "completed" for r in runs):
             break
-        if waited >= a.seconds:
+        if waited >= limit:
             break
-        time.sleep(min(15, max(a.seconds - waited, 0.1)))
+        time.sleep(min(15, max(limit - waited, 0.1)))
     rows = [{"name": r.get("name"), "status": r.get("status"), "conclusion": r.get("conclusion"), "url": r.get("html_url")} for r in runs or []]
     if not rows or any(r["status"] != "completed" for r in rows):
         return {"ok": False, "commit": head, "runs": rows, "reason": "まだ終わっていない" if rows else "実行が 1 つも無い（まだ作られていないか、この変更では動かない）"}, 3
