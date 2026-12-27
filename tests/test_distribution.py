@@ -36,6 +36,10 @@ class TestDistribution(unittest.TestCase):
                 self.assertIn(f"\nname: {name}\n", head)
                 self.assertRegex(head, r"\ndescription: \S")
                 self.assertNotIn("disable-model-invocation", head)
+                # claude.ai の登録の検査は、説明の中の山かっこを XML タグと見て、プラグインごと拒否する（2026-12-27）
+                description = re.search(r"^description: (.*)$", head, re.M).group(1)
+                self.assertNotRegex(description, "[<>]")
+                self.assertLessEqual(len(description), 1024)
 
     def test_every_skill_named_in_the_texts_exists(self):
         for name, text in SKILLS.items():
