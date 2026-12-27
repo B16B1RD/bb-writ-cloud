@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
+import git_guard  # noqa: E402  git の包みがあるときに飛ばす理由（tests/git_guard.py）
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
 
@@ -3287,6 +3288,7 @@ class TestOpRun(unittest.TestCase):
         self.assertIn(str(self.wt.resolve()), r["op"]["result"])
 
 
+@unittest.skipIf(git_guard.REASON, git_guard.REASON)
 class TestQuietGit(unittest.TestCase):
     """書く子が書けた作業場所で、work.py の git（task cleanup の status・ls-files・index の写しを書く update-index・worktree remove）は、子が仕込んだ設定・hooks・入れ子の
     リポジトリの命令を走らせない（#64。git 2.43 で測った出どころごと）。仕込みが本物であることは、素の git status で確かめる。"""

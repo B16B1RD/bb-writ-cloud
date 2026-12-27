@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
+import git_guard  # noqa: E402  git の包みがあるときに飛ばす理由（tests/git_guard.py）
 import tempfile
 import time
 import unittest
@@ -1838,6 +1839,7 @@ class TestParallel(unittest.TestCase):
         self.w('task', 'cleanup', '--dir', a['dir'], '--token', a['token'], '--saved', 'main')
         self.assertFalse(d.exists())
 
+    @unittest.skipIf(git_guard.REASON, git_guard.REASON)
     def test_cleanup_runs_no_filter_on_files_with_no_flag_while_it_checks_flagged_files(self):
         """片付けがフラグの付いたファイルを中身で比べる間、フラグの無い追跡ファイルの中身の比べ（clean フィルタ）を起こさない（フラグ付きの
         ファイルが 1 つあるだけで、フラグの無いファイルの全部にフィルタが走り、その required のフィルタが失敗すると片付けが拒まれた）。
