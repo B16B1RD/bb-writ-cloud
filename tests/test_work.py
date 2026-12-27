@@ -1,5 +1,6 @@
 """担当の貸し出しと外部操作の記録（scripts/work.py）: 二重書き込みの拒否、旧担当の停止、結果が分からない操作の照合。"""
 
+import argparse
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import textwrap
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
@@ -3550,6 +3552,37 @@ class TestSave(unittest.TestCase):
             self.env.update(FAKE_GH_RUNS=json.dumps(runs), FAKE_GH_RUNS_COMMIT=head)
             with self.subTest(want=want, runs=runs):
                 self.assertEqual(self.w("ci", "--seconds", "0")[0], want)
+
+
+class TestCiWait(unittest.TestCase):
+    """work.py ci の待ち時間。gh の応答と時計だけを偽にし、実際には待たない。"""
+
+    def wait(self, runs_at, seconds=540):
+        """runs_at(経過秒) が返す実行の一覧で ci_wait を動かし、(結果, 終了コード, 待った秒数) を返す。"""
+        sys.path.insert(0, str(WORK.parent))
+        import work
+        now = [1000.0]
+        with mock.patch.object(work, "account", return_value={"github": True, "repo": "o/r"}), \
+                mock.patch.object(work, "commit_of", return_value="c" * 40), \
+                mock.patch.object(work, "gh_api", side_effect=lambda *a, **k: (0, {"workflow_runs": runs_at(now[0] - 1000)}, "")), \
+                mock.patch.object(work.time, "monotonic", side_effect=lambda: now[0]), \
+                mock.patch.object(work.time, "sleep", side_effect=lambda s: now.__setitem__(0, now[0] + s)):
+            res, code = work.ci_wait(argparse.Namespace(dir=Path("."), seconds=seconds))
+        return res, code, now[0] - 1000
+
+    def test_no_runs_at_all_returns_after_a_minute_instead_of_the_whole_limit(self):
+        res, code, waited = self.wait(lambda t: [])
+        self.assertEqual((res["runs"], code, waited), ([], 3, 60))
+
+    def test_no_runs_with_a_shorter_limit_returns_at_that_limit(self):
+        self.assertEqual(self.wait(lambda t: [], seconds=20)[1:], (3, 20))
+
+    def test_a_run_that_appears_within_the_minute_is_waited_for_to_its_end(self):
+        run = lambda t: {"name": "t", "status": "completed" if t >= 300 else "in_progress", "conclusion": "success" if t >= 300 else None}
+        self.assertEqual(self.wait(lambda t: [run(t)] if t >= 40 else [])[1:], (0, 300))
+
+    def test_a_run_still_going_is_waited_for_up_to_the_limit(self):
+        self.assertEqual(self.wait(lambda t: [{"name": "t", "status": "in_progress"}])[1:], (3, 540))
 
 
 if __name__ == "__main__":
