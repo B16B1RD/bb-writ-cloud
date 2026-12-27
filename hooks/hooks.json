@@ -1,5 +1,5 @@
 {
-  "description": "bb-writ-cloud: 入口を呼んだスレッドと launcher の子で、関門（work.py op run・save）を通さない push・PR・マージ・リリースを拒否する（判定は scripts/push_guard.py）",
+  "description": "bb-writ-cloud: 入口を呼んだスレッドとその子で、関門（work.py op run・save）を通さない push・PR・マージ・リリースを拒否する（判定は scripts/push_guard.py）",
   "hooks": {
     "PreToolUse": [
       {

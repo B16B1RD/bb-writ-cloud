@@ -21,7 +21,7 @@ description: 入口 bb-writ の手順 5 で、feature・bug・docs-skill の手�
 4. 単位ごとに `python3 <work.py> renew --dir <作業場所> --token <token>` で担当を延ばす。子（審査役・監査役など）を待つ間も、待つ前のたびに `--lease 60` を付けて延ばす（付けなければ 20 分）。`renew` が拒否されたら書くのをやめる。
 5. 依存は対象の通常の準備手順で用意する。commit の前に `git config user.name` と `user.email` を見て、違いを `--author` や一時の環境変数で隠さない。
 
-子に書かせるときは、`release` してから書く子を立てる（担当は launcher が子の間だけ取る。子は `claim` しない）。読むだけの調査では担当を取らない。
+子に書かせるときは、`release` してから書く子を立てる（担当は launcher が、始めてから `--finish` まで持つ。子は `claim` しない）。読むだけの調査では担当を取らない。
 
 ### 並べて書く
 
