@@ -1,5 +1,6 @@
 """担当の貸し出しと外部操作の記録（scripts/work.py）: 二重書き込みの拒否、旧担当の停止、結果が分からない操作の照合。"""
 
+import argparse
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import textwrap
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401  テストに上限を掛ける（直に走らせても）
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
@@ -3550,6 +3552,68 @@ class TestSave(unittest.TestCase):
             self.env.update(FAKE_GH_RUNS=json.dumps(runs), FAKE_GH_RUNS_COMMIT=head)
             with self.subTest(want=want, runs=runs):
                 self.assertEqual(self.w("ci", "--seconds", "0")[0], want)
+
+
+class TestCiWait(unittest.TestCase):
+    """work.py ci の待ち時間。gh の応答と時計だけを偽にし、実際には待たない。"""
+
+    def wait(self, runs_at, seconds=540, reply=0):
+        """runs_at(経過秒) が返す実行の一覧（None なら gh の失敗）で ci_wait を動かし、(結果, 終了コード, 待った秒数) を返す。
+        reply は gh の応答にかかる秒数。"""
+        sys.path.insert(0, str(WORK.parent))
+        import work
+        now = [1000.0]
+
+        def gh_api(*_a, **_k):
+            runs = runs_at(now[0] - 1000)
+            now[0] += reply
+            return (1, None, "HTTP 502") if runs is None else (0, {"workflow_runs": runs}, "")
+
+        with mock.patch.object(work, "account", return_value={"github": True, "repo": "o/r"}), \
+                mock.patch.object(work, "commit_of", return_value="c" * 40), \
+                mock.patch.object(work, "gh_api", side_effect=gh_api), \
+                mock.patch.object(work.time, "monotonic", side_effect=lambda: now[0]), \
+                mock.patch.object(work.time, "sleep", side_effect=lambda s: now.__setitem__(0, now[0] + s)):
+            res, code = work.ci_wait(argparse.Namespace(dir=Path("."), seconds=seconds))
+        return res, code, now[0] - 1000
+
+    @staticmethod
+    def run_at(t, end, start=0):
+        """start 秒までは queued、end 秒で成功して終わる実行の、t 秒での姿。"""
+        status = "completed" if t >= end else "in_progress" if t >= start else "queued"
+        return {"name": "t", "status": status, "conclusion": "success" if t >= end else None}
+
+    def test_no_runs_at_all_returns_after_a_minute_instead_of_the_whole_limit(self):
+        res, code, waited = self.wait(lambda t: [])
+        self.assertEqual((res["runs"], code, waited), ([], 3, 60))
+
+    def test_no_runs_with_a_shorter_limit_returns_at_that_limit(self):
+        self.assertEqual(self.wait(lambda t: [], seconds=20)[1:], (3, 20))
+
+    def test_a_run_that_appears_within_the_minute_is_waited_for_to_its_end(self):
+        self.assertEqual(self.wait(lambda t: [self.run_at(t, 300)] if t >= 50 else [])[1:], (0, 300))
+
+    def test_every_run_is_waited_for_when_one_ends_first(self):
+        self.assertEqual(self.wait(lambda t: [self.run_at(t, 60), self.run_at(t, 210, start=90)])[1:], (0, 210))
+
+    def test_one_empty_or_failed_reply_after_a_run_was_seen_does_not_end_the_wait(self):
+        for blip in ([], None):
+            with self.subTest(blip=blip):
+                self.assertEqual(self.wait(lambda t: blip if t == 120 else [self.run_at(t, 300)])[1:], (0, 300))
+
+    def test_runs_that_can_never_be_read_return_an_error_after_a_minute(self):
+        self.assertEqual(self.wait(lambda t: None)[1:], (5, 60))
+
+    def test_a_failed_read_in_the_first_half_minute_does_not_end_the_wait(self):
+        self.assertEqual(self.wait(lambda t: None if t < 30 else [self.run_at(t, 300)])[1:], (0, 300))
+
+    def test_the_last_check_starts_at_the_minute_even_when_replies_are_slow(self):
+        checks = []
+        self.assertEqual(self.wait(lambda t: checks.append(t) or [], reply=2)[1:], (3, 62))
+        self.assertEqual(checks[-1], 60)
+
+    def test_a_run_still_going_is_waited_for_up_to_the_limit(self):
+        self.assertEqual(self.wait(lambda t: [{"name": "t", "status": "in_progress"}])[1:], (3, 540))
 
 
 if __name__ == "__main__":
