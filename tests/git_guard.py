@@ -4,6 +4,7 @@
 リポジトリの設定が決める hooks・fsmonitor・filter（git-lfs などを除く）を走らせない。このため、仕込みが素の git では走ることの確かめ
 （test_work.py の 4 件）と、work.py の片付けの git が filter を通すことの確かめ（test_parallel.py の 1 件）が、変更に関係なく落ちる。
 テストは、包みの下でも成り立つ確かめを済ませてから、その直前で飛ばす。
+包みは work.py の status・ls-files の仕込みも止めるので、その側の守りの後退は、包みの下では見つからない（CI が見つける）。
 包みは道筋で見分ける。振る舞い（仕込みが走るか）で見分けると、git や work.py の別の不具合で走らないときまで黙って飛ばす。
 """
 import shutil
