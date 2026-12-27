@@ -17,15 +17,16 @@ Ready 化・マージ・リリース・コメントの投稿・Issue の起票�
 
 開発したいリポジトリには、claude.ai に接続した GitHub アカウントの push 権限と [Claude GitHub App](https://github.com/apps/claude) が必要です。
 
-1. この README があるリポジトリ（bb-writ-cloud）の手元の作業ツリーで、プラグインの zip を作ります。
-
-   ```bash
-   git archive --format=zip -o /tmp/bb-writ-cloud.zip HEAD
-   ```
-
-2. [claude.ai のプラグイン画面](https://claude.ai/customize/plugins)で **Add > Upload plugin** を選びます。
-3. 手順 1 の zip を選び、**Upload** を押します。
+1. [claude.ai のプラグイン画面](https://claude.ai/customize/plugins)で **追加** から、マーケットプレイスの追加を選びます。
+2. **URL** に `B16B1RD/bb-writ-cloud` と入力し、**自動的に同期** をオンにして **同期** を押します。
+3. 一覧に出た `bb-writ-cloud` を開いて追加します。
 4. 開発したいリポジトリを追加したプロジェクトで、新しいスレッドを始めます。プロジェクトの作り方は[公式の手順](https://code.claude.com/docs/en/claude-projects#create-a-project)にあります。
+
+### 更新
+
+**自動的に同期** をオンにしておくと、新しいバージョンが自動で入ります。zip の作成や、プラグインの入れ直しは要りません。更新した後は、新しいスレッドから使います。
+
+### 手元の Claude Code で使わない場合
 
 claude.ai で有効にしたプラグインは、同じアカウントで使う手元の Claude Code にも入ります。手元で使わない場合は、手元の端末で次のコマンドを実行します。
 

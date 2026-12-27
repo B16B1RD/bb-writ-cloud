@@ -22,6 +22,8 @@ class TestDistribution(unittest.TestCase):
         plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         [entry] = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"]
         self.assertEqual((plugin["name"], plugin["version"]), (entry["name"], entry["version"]))
+        # claude.ai のマーケットプレイスの追加は、"." を拒否する（claude plugin validate は通す。2026-12-28）
+        self.assertEqual(entry["source"], "./")
         first = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
         self.assertEqual(first.group(1), plugin["version"])
 
