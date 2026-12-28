@@ -144,7 +144,7 @@ def reviews_of(commit: str, cwd=None, not_run: bool = False, deliver: tuple = ("
     判定の deliver が行と record.json の両方で yes のものだけを数える（本文で差し戻した監査を、status の ok で通さない）。
     同じ commit に yes の記録が 1 件でもあれば、その後の no の記録では止めない（守らない）。risk は、push・pr の関門が --risk と比べる
     （op_step。数えた記録の最も高い段と比べる。integrate は見ない）。段の判定の正しさ（監査役が変更の中身を interrogate の 5 に照らしたか）は見ない。
-    head は launcher が、対象の作業ツリーが子の起動の前と終わりの両方で commit と同じとき（未 commit の変更が無いとき。launch.py の clean_head）だけ書く。
+    head は launcher が、子に見せる写しを作った間、対象の作業ツリーが commit と同じだったとき（未 commit の変更が無いとき。launch.py の clean_head）だけ書く。
     審査の中身（子が十分に攻めたか、何人か、依頼文が interrogate の観点を持っていたか）は見ない。手で書き足した記録も見分けない（忘れて飛ばすのを止める）。
     cwd を渡すと、その場所を --cwd にして立てた記録だけを数える（--delta の祖先の審査を、ほかの作業場所の審査で代えないため）。
     not_run が真なら（作業者が --not-run で、子が環境のせいで実行できなかったと宣言した）、status が not-run で、子が実行の欄に

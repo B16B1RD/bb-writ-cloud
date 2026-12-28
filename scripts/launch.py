@@ -10,7 +10,8 @@ out の report.md に書く。--finish は、その報告の形を検査し、ou
 に記録する（work.py の関門がこれを数える）。形が合わなければ 1 回だけ、同じ子に送る直しの文を出す（status は fix）。
 `claude -p` は使わない。Projects のスレッドの VM では、中で起こした Claude Code がログインしていないと断られる（2026-12-27）。
 読み取り専用の子（既定）には、対象の作業ツリーの使い捨ての写し（snapshot）で働かせる。写しは remote を持たない独立したリポジトリで、
-.gitignore したファイル（依存など）と未 commit の変更も写す。--finish で、元の作業ツリーの HEAD と status が始まりと同じときだけ記録に head を書く。
+.gitignore したファイル（依存など）と未 commit の変更も写す。写した間、HEAD が同じで未 commit の変更が無ければ、
+その commit を記録の head に書く（子が見るのは写しなので、その後に元の場所が変わっても head は変えない）。
 書く子は、対象の作業場所でそのまま動き、commit までする。始まりから --finish まで、launcher がその場所の担当（work.py の lease）を持つ。
 守らない範囲: 子が写しの外へ書くことと、親と同じ道具・環境を持つことは止めない（外への操作は hook の push_guard.py が拒む）。
 report.md を書いたのが子かどうかも見分けない（忘れて飛ばすのを止めるためのもの）。--finish を呼ばなければ、写しと担当（期限まで）が残る。
@@ -458,6 +459,8 @@ def begin(argv: list) -> int:
         else:
             place = Path(tempfile.mkdtemp(prefix="bb-writ-snapshot-")) / (worktree_top(a.cwd) or a.cwd).name
             where = snapshot(a.cwd, place)
+            if clean_head(a.cwd) != head:  # 写している間に変わったなら、写しの中身を commit に結び付けられない
+                head = None
         a.out.mkdir(parents=True)
         rec = {"host": "claude", "cwd": str(a.cwd), "role": role, "model_requested": a.model or CHOICES[role], "write": a.write,
                "interrogate": a.interrogate, "audit": a.audit, "out": str(a.out), "head": None if a.write else head, "where": str(where),
@@ -517,7 +520,7 @@ def finish(argv: list) -> int:
     if begun.get("lease") and (lost := give_back_lease(lease_place(cwd), begun["lease"])):
         rec.update(status="failed", problems=rec["problems"] + [lost])
     if rec["head"] and clean_head(cwd) != rec["head"]:
-        rec.update(head=None, head_lost="子が動く間に、対象の HEAD か作業ツリーが変わった")
+        rec["target_changed"] = "子が動く間に、対象の HEAD か作業ツリーが変わった（書く子か指揮者が変えたのでなければ、子が写しの外へ書いている）"
     if rec["place"]:
         shutil.rmtree(Path(rec["place"]).parent, ignore_errors=True)
     if hint := next_step(rec):
