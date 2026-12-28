@@ -64,7 +64,7 @@ claude plugin disable bb-writ-cloud@synced
 
 ## 制限
 
-- 読み取り専用の子が写しの外へ書くことは、OS では止まりません。対象の作業ツリーが変わったときは、その子の結果を関門に数えません。
+- 読み取り専用の子が写しの外へ書くことは、OS では止まりません。子が動く間に対象の作業ツリーが変わると、子の記録に印が付きます。結果は、子が見た commit のものとして数えます。
 - 関門を通さない `git push` や PR の作成は、普段の書き方のものを hook で拒否します。スクリプトの中に書いた push などは止まりません。main は GitHub のブランチ保護で守ってください。
 - 公開リポジトリでは、「[作業中]」の PR に写す作業の記録も公開されます。
 - スレッドが作った PR では、Projects の [auto-fix](https://code.claude.com/docs/en/claude-code-on-the-web#auto-fix-pull-requests) が既定で有効です。CI の失敗やレビューに、依頼を待たずに対応することがあります。
