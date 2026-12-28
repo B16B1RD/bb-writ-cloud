@@ -870,11 +870,20 @@ class TestReviewedCommit(unittest.TestCase):
         tok = self.claim()
         self.commit("src/fix.py")
         audited = self.head()
-        for given in (audited, "HEAD", "0" * 40):
-            self.review_record(audited, audit=True, deliver="no")
-            self.assertEqual(self.publish(tok, "push:feat@1", "--reviewed", "none:x", "--risk", "低:x", "--audited", given)[0], 6, given)
+        named = lambda c, *more: self.publish(tok, "push:feat@1", "--reviewed", "none:x", "--risk", "低:x", "--audited", c, *more)
+        self.review_record(audited, audit=True, deliver="no")
+        self.assertEqual(named(audited)[0], 6)
+        self.review_record(audited, audit=True, deliver="yes")  # yes の後に足した文書は、監査を通っていない
+        self.commit("docs/install.md")
+        self.assertEqual(named(audited)[0], 6)
+        self.git("reset", "-q", "--hard", audited)
+        self.review_record(audited, audit=True, deliver="text", status="not-run", execution="no")
+        rc, r = named(audited)
+        self.assertEqual(rc, 6)
+        self.assertIn("--not-run <理由> も付ける", r["reason"])
         self.review_record(audited, interrogate=True)
         self.review_record(audited, audit=True, deliver="text", risk="中")
+        self.assertEqual(self.publish(tok, "push:feat@1", "--reviewed", audited, "--risk", "中:x", "--audited", "HEAD")[0], 6)  # 動く名前は受けない
         self.commit("README.md")
         args = ("--reviewed", audited, "--delta", "低:文だけ", "--audited", audited, "--risk")
         self.assertEqual(self.publish(tok, "push:feat@1", *args, "低:x")[0], 6)  # 前の監査の段も --risk と比べる

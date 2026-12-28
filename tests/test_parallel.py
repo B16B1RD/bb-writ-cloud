@@ -420,7 +420,10 @@ class TestParallel(unittest.TestCase):
         audited = self.change(a, 'a')
         self.audit(audited, deliver='text')
         self.integrate(a, base, audited, code=6, audit=False)
-        self.assertEqual(self.integrate(a, base, audited, '--audited', audited, audit=False)['commit'], audited)
+        self.integrate(a, base, self.change(a, 'b.py'), '--audited', audited, code=6, audit=False)
+        self.git(a['dir'], 'reset', '-q', '--hard', audited)
+        head = self.change(a, 'README.md')
+        self.assertEqual(self.integrate(a, base, head, '--audited', audited, audit=False)['commit'], head)
 
     def test_integrate_does_not_compare_the_risk_the_auditor_judged(self):
         """integrate には --risk が無く、監査役が判定した危険度の段（記録の risk）を見ない。高と判定した deliver: yes の監査でも通る

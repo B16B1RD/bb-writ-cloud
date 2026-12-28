@@ -194,7 +194,7 @@ def reviews_of(commit: str, cwd=None, not_run: bool = False, deliver: tuple = ("
 
 PROSE = {".md", ".rst", ".adoc"}
 STEERS = {"skill.md", "agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md"}  # エージェントの動きを決める文書
-STEER_DIRS = {".claude", ".agents", ".codex", ".github", "skills", "agents", "commands", "rules"}
+STEER_DIRS = {".claude", ".agents", ".codex", ".github", "skills", "agents", "commands", "rules", "prompts"}
 
 
 def not_prose(files: list) -> list:
@@ -205,8 +205,9 @@ def not_prose(files: list) -> list:
 
 def audits_of(head: str, audited, d: Path, not_run: bool, then: str = "op run") -> tuple:
     """(数える監査役の out, out ごとの危険度の判定, 記録が無いときの理由)。--audited が無ければ、HEAD を対象にした deliver: yes の記録だけ。
-    --audited <commit> があれば、その commit の yes か text（文だけ直せば届けてよい）の記録を、その commit と HEAD の中身の差が人が読む文書だけの
-    ときに数える（commit の本文だけを直して中身が同じときを含む）。挙がった文を本当に直したかは見ない。"""
+    --audited <commit> があれば、その commit の deliver: text（文だけ直せば届けてよい）の記録を、その commit と HEAD の中身の差が人が読む文書だけの
+    ときに数える（commit の本文だけを直して中身が同じときを含む）。yes の記録は数えない（後から足した文書が監査を通らずに出る）。
+    挙がった文を本当に直したかは見ない。"""
     if audited is None:
         _, _, audits, unread, risks = reviews_of(head, not_run=not_run)
         return audits, risks, not_run_hint(head, role=2, then=then) + (f"。{unread}" if unread else "")
@@ -219,8 +220,10 @@ def audits_of(head: str, audited, d: Path, not_run: bool, then: str = "op run") 
     changed = not_prose([f for f in files.split("\0") if f])
     if changed:
         return [], {}, f"。--audited {audited} の後に、人が読む文書でないファイルが変わっている: {', '.join(changed)}。HEAD で監査役を立て直す"
-    _, _, audits, unread, risks = reviews_of(commit, not_run=not_run, deliver=("yes", "text"))
-    return audits, risks, (f"。--audited {audited} を対象にした、deliver が yes か text の記録も無い" + (f"。{unread}" if unread else ""))
+    _, _, audits, unread, risks = reviews_of(commit, not_run=not_run, deliver=("text",))
+    unrun = not not_run and reviews_of(commit, not_run=True, deliver=("text",))[2]
+    return audits, risks, ("。--audited の監査役は対象のテスト・検査を実行できていない（not-run）。親が実行した証拠を作業の記録に書き、--not-run <理由> も付ける"
+                           if unrun else f"。--audited {audited} を対象にした、deliver: text の記録も無い" + (f"。{unread}" if unread else ""))
 
 
 def not_run_hint(commit: str, cwd=None, role: int = 0, then: str = "op run") -> str:
@@ -660,7 +663,7 @@ def out(obj, code=0):
 
 
 MAX_LEASE_MIN = 24 * 60
-AUDITED = ('監査役が deliver: yes か text（文だけ直せば届けてよい）と判定した commit。HEAD との差が人が読む文書だけなら（commit の本文だけを直して'
+AUDITED = ('監査役が deliver: text（文だけ直せば届けてよい）と判定した commit。HEAD との差が人が読む文書だけなら（commit の本文だけを直して'
            '中身が同じときを含む）、HEAD で監査役を立て直さずに、その記録を数える')
 HOLDER_STOPPED = ('期限の内の担当も取る（task resume では、期限が切れて 24 時間以内の担当も。利用者が、持ち主は止まったと言ったとき・失敗の知らせの後に続きを'
                   '頼んだときだけ。理由は、利用者の言葉か見た失敗の知らせ。記録や担当が残っていただけなら付けない）。launcher が書く子のために'
@@ -1358,7 +1361,7 @@ def op_step(a, r: Path, live, now: float, action: str):
                 if a.delta is None:
                     return ({"ok": False, "reason": f"審査を通した commit {reviewed} と作業場所の HEAD {head} が違う。"
                                 f"審査の後に変えた。直した commit で審査を通し直してから出すか、審査の後の差分が低（"
-                                f"振る舞い・主張を変えない差分、再審査・監査の指摘の直し、審査を通した PR に後から頼まれた直し）なら --delta 低:<理由> を付ける（宣言は HEAD の監査役が確かめる。"
+                                f"振る舞い・主張を変えない差分、審査・検証・監査の指摘の直し（再審査が要るものを除く）、審査を通した PR に後から頼まれた直し）なら --delta 低:<理由> を付ける（宣言は HEAD の監査役が確かめる。"
                                 f"`interrogate` の 5）。審査の後に変えたファイル: {after}"}, 6)
                 d = re.fullmatch(r"(低|中|高):(.*)", a.delta, re.S)
                 if not d or not d.group(2).strip():

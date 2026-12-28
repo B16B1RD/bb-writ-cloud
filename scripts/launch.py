@@ -407,7 +407,8 @@ def next_step(rec: dict) -> str | None:
         return None
     if rec["audit"] and rec["status"] in ("ok", "not-run"):
         return ("監査役の判定は届けてよい（deliver: yes）。監査は立て直さない" if rec.get("deliver") == "yes" else
-                f"監査役の判定は、文だけ直せば届けてよい（deliver: text）。挙がった文を直し、立て直さずに --audited {rec['head']} を付けて届ける"
+                f"監査役の判定は、文だけ直せば届けてよい（deliver: text）。挙がった文を直し、立て直さずに --audited {rec['head']}"
+                + (" と --not-run <理由>（親が実行した証拠を作業の記録に書いてから）" if rec["status"] == "not-run" else "") + " を付けて届ける"
                 "（人が読む文書のほかも変えたら立て直す）" if rec.get("deliver") == "text" else
                 "監査役の判定は差し戻し（deliver: no。関門に数えない）。挙がった項目を閉じ、直した commit で監査役を立て直す")
     if rec["status"] == "ok":
