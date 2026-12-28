@@ -94,12 +94,6 @@ class TestLaunch(unittest.TestCase):
         rc, r = self.finish({**REPORT, "evidence": [{"what": "w", "where": "b.txt:1"}]})
         self.assertEqual((rc, r["head"]), (0, None), r)
 
-    def test_a_change_of_the_target_while_the_child_runs_costs_the_head(self):
-        self.begin("--interrogate")
-        (self.repo / "a.txt").write_text("x")
-        r = self.finish()[1]
-        self.assertEqual((r["status"], r["head"]), ("ok", None))
-
     def test_the_prompt_names_the_place_the_contract_and_the_report_and_the_agent_gets_the_model_of_the_role(self):
         for flags, model in ((("--audit",), "opus"), (("--write", "--hardest"), "fable"), (("--model", "fable"), "fable")):
             with self.subTest(flags):
@@ -157,6 +151,24 @@ class TestLaunch(unittest.TestCase):
         r = self.finish({**REPORT, "deliver": "text"})[1]
         self.assertEqual((r["status"], r["deliver"]), ("ok", "text"))
         self.assertIn("--audited " + self.g("rev-parse", "HEAD"), json.dumps(r, ensure_ascii=False))
+
+    def test_a_review_still_counts_when_the_next_change_was_written_while_it_ran(self):
+        # 審査の子は始めたときの写しを見ている。途中で元の場所に commit が足されても、見た commit は変わらない
+        seen = self.g("rev-parse", "HEAD")
+        self.begin("--interrogate")
+        self.g("commit", "-q", "--allow-empty", "-m", "next")
+        (self.repo / "writing.txt").write_text("途中")
+        rc, r = self.finish()
+        self.assertEqual((rc, r["status"], r["head"]), (0, "ok", seen), r)
+        self.assertIn("変わった", r["target_changed"])
+
+    def test_a_copy_taken_while_the_target_was_being_written_is_not_tied_to_a_commit(self):
+        code = ("import sys, launch; copy = launch.snapshot\n"
+                "def racing(cwd, place): (cwd / 'half.txt').write_text('x'); return copy(cwd, place)\n"
+                "launch.snapshot = racing; sys.exit(launch.main(sys.argv[1:]))")
+        subprocess.run([sys.executable, "-B", "-c", code, "--cwd", str(self.repo), "--prompt-file", str(self.ask), "--out", str(self.t / "out"), "--interrogate"],
+                       env={**self.env, "PYTHONPATH": str(LAUNCH.parent)}, check=True, capture_output=True)
+        self.assertIsNone(self.finish()[1]["head"])
 
     def test_an_auditor_who_did_not_say_what_was_run_is_not_offered_a_way_through_the_gate(self):
         # 実行の欄の無い監査は --not-run でも数えないのに、届けられると案内した
