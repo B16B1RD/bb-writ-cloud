@@ -74,7 +74,7 @@ from model_tie import drift  # noqa: E402
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
 
-MODELED_AT = "bb-writ 0596619 からの移植"
+MODELED_AT = "0bf36c6"
 MODELED = {
     "alive": "f1f9574a8ad75670",
     "maybe_waiting": "b5093f786995e028",
@@ -84,7 +84,7 @@ MODELED = {
     "claim_at": "37444a79290c7a2a",
     "unclosed_tasks": "c1b08c620e752898",
     "task_command": "b80ba8fbf9a87335",
-    "integrate": "cf4ca18d240e3b10",
+    "integrate": "2c10eb5c52239c18",
     "dispatch": "aaf1da7c02fd9c15",
 }
 

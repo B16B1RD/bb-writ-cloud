@@ -41,7 +41,7 @@ description: 入口 bb-writ の手順 5 で、feature・bug・docs-skill の手�
 1. 統合先の完全な commit ID を `expected` として控える。
 2. 作業場所でそれを取り込み（`git merge --no-edit <expected>`）、競合は作業場所で解く。仕様の矛盾だけ利用者に確認する。
 3. commit 済み・未保存変更なしで、その組み合わせを検証し、HEAD の完全な ID を `verified` として控える。
-4. その HEAD で、`playbook-verify` の「返す前の判定」の監査役から `deliver: yes` を得る（push しない統合でも要る）。`python3 <work.py> integrate --dir <作業場所> --token <token> --expected <expected> --verified <verified>` が、排他の下で照合して fast-forward する。統合先が進んでいれば終了コード 6 なので、取り込んで検証と監査役を取り直す。監査役が `not-run` なら、`playbook-deliver` のとおり親の証拠を書いて `--not-run <理由>` を付ける。
+4. その HEAD で、`playbook-verify` の「返す前の判定」の監査役から `deliver: yes` を得る（push しない統合でも要る。`text` なら文を直して `--audited` を付ける）。`python3 <work.py> integrate --dir <作業場所> --token <token> --expected <expected> --verified <verified>` が、排他の下で照合して fast-forward する。統合先が進んでいれば終了コード 6 なので、取り込んで検証と監査役を取り直す。監査役が `not-run` なら、`playbook-deliver` のとおり親の証拠を書いて `--not-run <理由>` を付ける。
 
 途中で止まった統合の記録は、補助コードが実物で閉じる。反映済みで作業場所が残るなら、そのタスクを再開して同じ expected・verified で `integrate` を呼ぶ。統合先に書きかけの差分があれば、照合して保存してから再開する。`reset --hard` や記録の手動削除で通さない。GitHub の PR・保護ブランチ・マージキューを、ローカル統合で迂回しない（外部操作は `playbook-deliver`）。
 

@@ -78,7 +78,7 @@ from model_tie import body, drift, fingerprint  # noqa: E402
 
 WORK = Path(__file__).resolve().parents[1] / "scripts" / "work.py"
 
-MODELED_AT = "bb-writ 0596619 からの移植"
+MODELED_AT = "0bf36c6"
 TLC_STATES = 84981  # TLC と照らした版の状態数（TLC_FIELDS に写した数）
 MODELED_STATES = 404881
 MODELED_MODEL = "399a8e6ebad3d882"
@@ -87,7 +87,7 @@ MODELED = {
     "write": "00c93a6aa7ceb1e8",
     "locked": "0a22de1033650c4d",
     "ops": "19f01a5bc3cb84ad",
-    "op_step": "0cb62fe41d79cb33",
+    "op_step": "863453af371878f4",
     "run_lock": "fdd3edfffe9c0b10",
     "alive": "f1f9574a8ad75670",
     "check_token": "6297f65bcd57f11c",

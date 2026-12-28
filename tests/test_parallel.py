@@ -414,6 +414,14 @@ class TestParallel(unittest.TestCase):
         self.assertEqual(self.integrate(a, base, head, audit=False)['commit'], head)
         self.assertEqual(self.git(self.repo, 'rev-parse', 'main'), head)
 
+    def test_integrate_takes_the_earlier_audit_only_when_nothing_but_prose_changed_since(self):
+        a = self.start()
+        base = self.git(self.repo, 'rev-parse', 'main')
+        audited = self.change(a, 'a')
+        self.audit(audited, deliver='text')
+        self.integrate(a, base, audited, code=6, audit=False)
+        self.assertEqual(self.integrate(a, base, audited, '--audited', audited, audit=False)['commit'], audited)
+
     def test_integrate_does_not_compare_the_risk_the_auditor_judged(self):
         """integrate には --risk が無く、監査役が判定した危険度の段（記録の risk）を見ない。高と判定した deliver: yes の監査でも通る
         （段を --risk と比べるのは push・pr の関門だけ。#90）。"""

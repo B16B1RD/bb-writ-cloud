@@ -8,9 +8,10 @@
       task start のブランチ、Ready の PR、[作業中] でない PR には出さない。
   work.py restore --dir <作業場所> --token <t> --pr <番号>     PR の本文に写した作業の記録を、まだ書いていない記録に戻す
   work.py task start|resume|list|cleanup …   スレッドの中で並行して書く作業場所（worktree）
-  work.py integrate --dir <作業場所> --token <t> --expected <統合先の commit> --verified <作業場所の commit> [--not-run <理由>]
+  work.py integrate --dir <作業場所> --token <t> --expected <統合先の commit> --verified <作業場所の commit> [--audited <c>] [--not-run <理由>]
   work.py op begin|run|done|pending --dir <作業場所> --token <t> --key <種類:対象> --what <何をするか> [--from <場所>]
-      [--verified <c>] [--reviewed <c>|none:<理由>] [--delta 低:<理由>] [--risk 低|中|高:<理由>] [--not-run <理由>] [-- <コマンド>]
+      [--verified <c>] [--reviewed <c>|none:<理由>] [--delta 低:<理由>] [--risk 低|中|高:<理由>] [--audited <c>]
+      [--not-run <理由>] [-- <コマンド>]
   work.py ci --dir <作業場所> [--seconds <秒>]   HEAD の GitHub Actions を待つ（0 成功、3 まだか実行が無い、6 失敗）
   work.py check --dir <作業場所> [--from <場所>]
 
@@ -18,7 +19,7 @@ op run は、関門を通ったときだけコマンドを（シェルを通さ�
 release・issue か、外に出ない local。同じ鍵の操作が既にあれば拒否する（4）。結果の分からない操作は、GitHub の実物と照合してから進める。
 - push・pr・merge・release: --verified が作業場所の HEAD と同じ。
 - push・pr: --reviewed（審査を通した commit か、要らない理由）と --risk。危険度が中・高なら --interrogate の審査役の記録。どの危険度でも
-  HEAD を対象に deliver: yes と判定した監査役（--audit）の記録。--risk は監査役の判定した段より低くできない。作業の記録の目的・制約・
+  HEAD を対象に deliver: yes と判定した監査役（--audit）の記録（文だけの差し戻しを直した後は --audited で前の監査を示す）。--risk は監査役の判定した段より低くできない。作業の記録の目的・制約・
   確かめ方・指摘の扱いが書いてある。
 - release: その commit の GitHub Actions が全部通っている。
 - integrate も、統合する commit の監査役の記録を求める。
@@ -134,7 +135,7 @@ def read_regular(f: Path) -> bytes:
 RISK_ORDER = {"低": 0, "中": 1, "高": 2}  # 危険度の段の順（--risk と、監査役が判定した risk を比べる）
 
 
-def reviews_of(commit: str, cwd=None, not_run: bool = False) -> tuple:
+def reviews_of(commit: str, cwd=None, not_run: bool = False, deliver: tuple = ("yes",)) -> tuple:
     """launcher の委任の記録（delegations.jsonl）のうち、その commit を対象に起動して ok で返った読み取り専用の子の記録の out と、
     そのうち --interrogate を付けて立てた審査役の out と、--audit を付けて立てた監査役（返す前の判定）の out と、読めないものの説明（無ければ空）と、
     数えた監査役の out ごとの危険度の判定 risk（行と record.json の両方で同じ 低・中・高 のときだけその値。ほかは None）。
@@ -181,7 +182,7 @@ def reviews_of(commit: str, cwd=None, not_run: bool = False) -> tuple:
             continue
         if match(rec) and rec["out"] == e["out"] and (rec.get("status"), rec.get("execution")) == (e.get("status"), e.get("execution")):
             if e.get("audit") is True or rec.get("audit") is True:
-                if e.get("audit") is True and rec.get("audit") is True and e.get("deliver") == rec.get("deliver") == "yes":
+                if e.get("audit") is True and rec.get("audit") is True and e.get("deliver") == rec.get("deliver") and e.get("deliver") in deliver:
                     audits.append(e["out"])
                     risks[e["out"]] = e.get("risk") if e.get("risk") in RISK_ORDER and e.get("risk") == rec.get("risk") else None
                 continue
@@ -189,6 +190,37 @@ def reviews_of(commit: str, cwd=None, not_run: bool = False) -> tuple:
             if e.get("interrogate") is True and rec.get("interrogate") is True:
                 judges.append(e["out"])
     return found, judges, audits, (f"委任の記録 {f} に、読めない行か、out の record.json を読めない行が {broken} 行ある" if broken else ""), risks
+
+
+PROSE = {".md", ".rst", ".adoc"}
+STEERS = {"skill.md", "agents.md", "agents.override.md", "claude.md", "claude.local.md", "gemini.md"}  # エージェントの動きを決める文書
+STEER_DIRS = {".claude", ".agents", ".codex", ".github", "skills", "agents", "commands", "rules"}
+
+
+def not_prose(files: list) -> list:
+    """人が読む文書でないもの。名前と置き場だけで決める（文書の中のコマンド・値が変わったかは見ない）。"""
+    return [f for f in files if Path(f).suffix.lower() not in PROSE or Path(f).name.lower() in STEERS
+            or STEER_DIRS & {p.lower() for p in Path(f).parts[:-1]}]
+
+
+def audits_of(head: str, audited, d: Path, not_run: bool, then: str = "op run") -> tuple:
+    """(数える監査役の out, out ごとの危険度の判定, 記録が無いときの理由)。--audited が無ければ、HEAD を対象にした deliver: yes の記録だけ。
+    --audited <commit> があれば、その commit の yes か text（文だけ直せば届けてよい）の記録を、その commit と HEAD の中身の差が人が読む文書だけの
+    ときに数える（commit の本文だけを直して中身が同じときを含む）。挙がった文を本当に直したかは見ない。"""
+    if audited is None:
+        _, _, audits, unread, risks = reviews_of(head, not_run=not_run)
+        return audits, risks, not_run_hint(head, role=2, then=then) + (f"。{unread}" if unread else "")
+    commit = commit_of(d, audited) if re.fullmatch(r"[0-9a-f]{7,64}", audited) else None
+    if not commit or not commit.startswith(audited):
+        return [], {}, f"。--audited {audited!r} を commit の ID として読めない"
+    rc, files, err = sh(["git", "diff", "--name-only", "--no-renames", "-z", commit, head], d)
+    if rc:
+        return [], {}, f"。--audited {audited} と HEAD の差を出せない: {err}"
+    changed = not_prose([f for f in files.split("\0") if f])
+    if changed:
+        return [], {}, f"。--audited {audited} の後に、人が読む文書でないファイルが変わっている: {', '.join(changed)}。HEAD で監査役を立て直す"
+    _, _, audits, unread, risks = reviews_of(commit, not_run=not_run, deliver=("yes", "text"))
+    return audits, risks, (f"。--audited {audited} を対象にした、deliver が yes か text の記録も無い" + (f"。{unread}" if unread else ""))
 
 
 def not_run_hint(commit: str, cwd=None, role: int = 0, then: str = "op run") -> str:
@@ -628,6 +660,8 @@ def out(obj, code=0):
 
 
 MAX_LEASE_MIN = 24 * 60
+AUDITED = ('監査役が deliver: yes か text（文だけ直せば届けてよい）と判定した commit。HEAD との差が人が読む文書だけなら（commit の本文だけを直して'
+           '中身が同じときを含む）、HEAD で監査役を立て直さずに、その記録を数える')
 HOLDER_STOPPED = ('期限の内の担当も取る（task resume では、期限が切れて 24 時間以内の担当も。利用者が、持ち主は止まったと言ったとき・失敗の知らせの後に続きを'
                   '頼んだときだけ。理由は、利用者の言葉か見た失敗の知らせ。記録や担当が残っていただけなら付けない）。launcher が書く子のために'
                   '持つ期限内の担当と、op run の実行中は取らない')
@@ -1236,14 +1270,13 @@ def integrate(a):
             raise ValueError('作業場所か統合先に未 commit の変更がある。変更は保持する')
         if sh(['git', 'merge-base', '--is-ancestor', target, head], repo)[0]:
             raise ValueError('統合先が作業場所に入っていない。最新の統合先を取り込み、再検証する')
-        _, _, audits, unread, _ = reviews_of(head, not_run=bool(not_run))
+        audits, _, why = audits_of(head, a.audited, a.dir, bool(not_run), "integrate")
         if not audits:
             return out({'ok': False, 'reason': f"統合する commit {head} を対象にした監査役（返す前の判定）の記録が無い。push・PR をしない統合でも要る。"
                         "launcher（launch.py）に --audit を付け、この commit を checkout した未 commit の変更が無い場所を --cwd にして、"
                         "`playbook-verify` の「返す前の判定」の依頼文で立て、status が ok で返り、届けてよい（deliver: yes）と判定した記録が要る"
-                        "（差し戻しの deliver: no の記録と、deliver の無い更新前の launcher の記録は数えない。差し戻しなら挙がった項目を閉じてから立て直す）。"
-                        + not_run_hint(head, role=2, then="integrate")
-                        + (f"。{unread}" if unread else "")}, 6)
+                        "（差し戻しの deliver: no の記録と、deliver の無い更新前の launcher の記録は数えない。差し戻しなら挙がった項目を閉じてから立て直す。"
+                        "deliver: text なら、挙がった文を直して --audited <監査した commit> を付ける）" + why}, 6)
         write(journal_file, {'dir': str(a.dir.resolve()), 'expected': target, 'verified': head, 'target': ref})
         try:
             git(dest, 'merge', '--ff-only', '--no-overwrite-ignore', head, fds=(rf, wf))
@@ -1324,8 +1357,8 @@ def op_step(a, r: Path, live, now: float, action: str):
                 after = (", ".join(files.splitlines()) or "なし") if rc == 0 else f"（差分を出せない: {err}）"
                 if a.delta is None:
                     return ({"ok": False, "reason": f"審査を通した commit {reviewed} と作業場所の HEAD {head} が違う。"
-                                f"審査の後に変えた。直した commit で審査を通し直してから出すか、審査の後の差分の危険度が低（文とテストだけで、"
-                                f"振る舞い・主張を変えない。エージェントの動きを決める文の、動きを変える直しは除く）なら --delta 低:<理由> を付ける（宣言は HEAD の監査役が確かめる。"
+                                f"審査の後に変えた。直した commit で審査を通し直してから出すか、審査の後の差分が低（"
+                                f"振る舞い・主張を変えない差分、再審査・監査の指摘の直し、審査を通した PR に後から頼まれた直し）なら --delta 低:<理由> を付ける（宣言は HEAD の監査役が確かめる。"
                                 f"`interrogate` の 5）。審査の後に変えたファイル: {after}"}, 6)
                 d = re.fullmatch(r"(低|中|高):(.*)", a.delta, re.S)
                 if not d or not d.group(2).strip():
@@ -1365,19 +1398,17 @@ def op_step(a, r: Path, live, now: float, action: str):
                         "interrogate の 3 の依頼文で、この commit の審査役を --interrogate を付けて立てる"
                         + not_run_hint(reviewed, a.dir if delta else None, 1)}, 6)
         level, risk = risk.group(1), risk.group(1) + ": " + risk.group(2).strip()
-        _, _, audits, unread, judged = reviews_of(head, not_run=bool(not_run))
+        audits, judged, why = audits_of(head, a.audited, a.dir, bool(not_run))
         if not audits:
             return ({"ok": False, "reason": f"作業場所の HEAD {head} を対象にした監査役（返す前の判定）の記録が無い。--reviewed none: でも要る"
                         "（none: は interrogate を省く宣言で、子を省く宣言でない）。launcher（launch.py）に --audit を付け、この commit を "
                         "checkout した未 commit の変更が無い場所を --cwd にして、`playbook-verify` の「返す前の判定」の依頼文で立て、"
                         "status が ok で返り、届けてよい（deliver: yes）と判定した記録が要る（差し戻しの deliver: no の記録と、deliver の無い"
-                        "更新前の launcher の記録は数えない。差し戻しなら挙がった項目を閉じてから立て直す）。指摘は、作業の記録の指摘の扱いの欄に書いてから出す"
-                        + not_run_hint(head, role=2)
-                        + (f"。{unread}" if unread else "")}, 6)
+                        "更新前の launcher の記録は数えない。差し戻しなら挙がった項目を閉じてから立て直す。deliver: text なら、挙がった文を"
+                        "直して --audited <監査した commit> を付ける）。指摘は、作業の記録の指摘の扱いの欄に書いてから出す" + why}, 6)
         judged = [judged[o] for o in audits if judged.get(o)]
         if not judged:
-            return ({"ok": False, "reason": f"作業場所の HEAD {head} の監査役の記録に危険度の判定（risk）が無い。この版の launcher で監査役を立て直す"
-                        + (f"。{unread}" if unread else "")}, 6)
+            return ({"ok": False, "reason": f"作業場所の HEAD {head} の監査役の記録に危険度の判定（risk）が無い。この版の launcher で監査役を立て直す"}, 6)
         highest = max(judged, key=RISK_ORDER.get)  # 判定が割れたら上の段（interrogate の 5 の「迷ったら上の段」）
         if RISK_ORDER[highest] > RISK_ORDER[level]:
             return ({"ok": False, "reason": f"--risk の危険度（{level}）が、HEAD の監査役が判定した危険度（{highest}）より低い。"
@@ -1807,6 +1838,7 @@ def main() -> int:
     i.add_argument('--verified', required=True, help='検証した作業場所の完全な commit ID')
     i.add_argument('--not-run', dest='not_run', help='監査役が環境のせいで対象のテスト・検査を実行できなかった理由（op run の --not-run と同じ。'
                    '付けると、統合する commit を対象に not-run で返り、実行の欄に no と書いた監査役の記録も数える）')
+    i.add_argument('--audited', help=AUDITED)
     for name in ("claim", "renew", "release", "status"):
         s = sub.add_parser(name)
         s.add_argument("--dir", type=Path, required=True)
@@ -1828,11 +1860,12 @@ def main() -> int:
     o.add_argument("--from", dest="frm", type=Path, help="コマンドを実行する場所（既定は作業場所）")
     o.add_argument("--verified", help="検証した commit（push・pr・merge・release で必須。作業場所の HEAD と一致させる）")
     o.add_argument("--reviewed", help="届ける前の審査を通した commit か none:<理由>（push・pr で必須。commit は作業場所の HEAD と一致させるか、HEAD の祖先にして --delta を付け、その commit を対象に launcher で ok で返った読み取り専用の子（審査役・確かめ役など。監査役は除く）の記録が要る。--risk が中・高なら --interrogate を付けた審査役の記録。どちらでも、HEAD を対象に --audit を付けて立て、届けてよい（deliver: yes）と判定した監査役の記録も要る）")
-    o.add_argument("--delta", help="審査を通した commit（--reviewed）から HEAD までの差分の危険度と理由 低:<理由>（push・pr で、--reviewed の commit が HEAD の祖先のときだけ。エージェントの動きを決める文の、動きを変える直しは低に数えない。中・高なら HEAD で審査を通す）")
+    o.add_argument("--delta", help="審査を通した commit（--reviewed）から HEAD までの差分の危険度と理由 低:<理由>（push・pr で、--reviewed の commit が HEAD の祖先のときだけ。低と書ける差分は interrogate の 5。中・高なら HEAD で審査を通す）")
     o.add_argument("--not-run", dest="not_run", help="子が環境のせいで対象のテスト・検査を実行できなかった理由（push・pr だけ。付けると、"
                    "その commit を対象に not-run で返り、実行の欄に実行できなかった（no）と書いた子の記録も、審査役・--interrogate の審査役・監査役に数える。"
                    "実行の欄の無い報告は数えない。親が HEAD で実行したテストの証拠を作業の記録に書き、監査役に判定させる）")
     o.add_argument("--risk", help="変更の危険度と理由 低|中|高:<理由>（push・pr で必須。中・高は --reviewed none: と一緒に使えない。HEAD の監査役が判定した段（記録の risk。割れたら最も高い段）より低ければ拒否）")
+    o.add_argument("--audited", help=AUDITED)
     c = sub.add_parser("check")
     c.add_argument("--dir", type=Path, required=True)
     c.add_argument("--from", dest="frm", type=Path)

@@ -57,7 +57,7 @@ AUDIT_CONTRACT = ("返す前の判定（bb-writ の監査役の約束）: 上の
                   "差分に限ってよいのは、節がそう書く項目だけ。文の照合は毎回、変えた文書の全体）。子が環境のせいで対象のテストを"
                   "実行できず、作業者が --not-run で届けるときは、親がその commit で実行したテストの証拠（コマンド・終了コード・出力）が"
                   "作業の記録にあり、子が実行できなかったことの代わりになるか（写し方を教えれば子が動いた場面でないか）も判定する。"
-                  "最後の JSON に \"deliver\": \"yes\" か \"no\" を書く（どちらにするかは、同じ節の基準に従う）。"
+                  "最後の JSON に \"deliver\": \"yes\"・\"text\"・\"no\" のどれかを書く（どれにするかは、同じ節の基準に従う）。"
                   "最後の JSON に \"risk\": \"低\"・\"中\"・\"高\" のどれかを書く（届ける変更の全体が `interrogate` の 5 の基準でどの段に当たるかの、"
                   "自分の判定。作業者の宣言を写さない。どの段かは同じ節の「危険度の宣言」の項目に従う）。\n")
 WRITE_CONTRACT = ("この作業場所の担当は launcher が持っている。`work.py` の `claim`・`release`・`renew` を自分で呼ばない"
@@ -150,8 +150,8 @@ def check_report(text: str, cwd: Path, audit: bool = False) -> tuple[dict | None
             if not found:
                 problems.append(f"証拠のファイルが無い: {path[:300]}")
     problems += check_execution(r)[1]
-    if audit and r.get("deliver") not in ("yes", "no"):
-        problems.append("deliver が yes / no のどちらでもない（監査役の判定）")
+    if audit and r.get("deliver") not in ("yes", "text", "no"):
+        problems.append("deliver が yes / text / no のどれでもない（監査役の判定）")
     if audit and r.get("risk") not in ("低", "中", "高"):
         problems.append("risk が 低 / 中 / 高 のどれでもない（監査役の危険度の判定）")
     return r, problems
@@ -406,7 +406,9 @@ def next_step(rec: dict) -> str | None:
     if rec["write"] or not rec.get("head"):
         return None
     if rec["audit"] and rec["status"] in ("ok", "not-run"):
-        return ("監査役の判定は届けてよい（deliver: yes）。報告が挙げた整える点を直して記録に書く（監査は立て直さない）" if rec.get("deliver") == "yes" else
+        return ("監査役の判定は届けてよい（deliver: yes）。監査は立て直さない" if rec.get("deliver") == "yes" else
+                f"監査役の判定は、文だけ直せば届けてよい（deliver: text）。挙がった文を直し、立て直さずに --audited {rec['head']} を付けて届ける"
+                "（人が読む文書のほかも変えたら立て直す）" if rec.get("deliver") == "text" else
                 "監査役の判定は差し戻し（deliver: no。関門に数えない）。挙がった項目を閉じ、直した commit で監査役を立て直す")
     if rec["status"] == "ok":
         return ("指摘は、直す前に、作業の記録（claim の note.path）の「指摘の扱い」の欄に、指摘ごとの扱いと理由を書く（push・pr は空なら拒否される）。"

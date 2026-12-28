@@ -835,6 +835,51 @@ class TestReviewedCommit(unittest.TestCase):
         self.review_record(self.head(), audit=True)
         self.assertEqual(self.publish(tok, "push:feat@1", "--reviewed", "none:文書だけ")[0], 0)
 
+    def test_after_an_audit_that_wanted_only_wording_fixed_a_wording_fix_needs_no_new_audit(self):
+        # 監査の差し戻しが文だけでも、HEAD が変わるたびに監査役を立て直していた（1 つの仕事で監査が 7 回になった）
+        self.launcher_audits = False
+        tok, n = self.claim(), 0
+
+        def push(*audited):
+            nonlocal n
+            n += 1
+            return self.publish(tok, f"push:feat@{n}", "--reviewed", "none:x", *audited)
+        self.commit("src/fix.py")
+        audited = self.head()
+        self.review_record(audited, audit=True, deliver="text")
+        self.assertEqual(push()[0], 6)  # 直したと宣言するまでは通さない
+        self.assertEqual(push("--audited", audited)[0], 0)  # PR の本文だけを直した
+        self.git("commit", "-q", "--amend", "-m", "本文を直した")
+        self.assertEqual(push("--audited", audited)[0], 0)  # commit の本文だけを直した
+        self.commit("docs/使い方.md")
+        self.assertEqual(push("--audited", audited)[0], 0)
+        good = self.head()
+        for name in ("src/more.py", "AGENTS.md", "skills/x/notes.md", ".github/x.md", "requirements.txt"):
+            with self.subTest(name):
+                self.commit(name)
+                rc, r = push("--audited", audited)
+                self.assertEqual(rc, 6, r)
+                self.assertIn(name, r["reason"])
+                self.git("reset", "-q", "--hard", good)
+        self.git("mv", "src/fix.py", "docs/fix.md")  # コードを消して文書に見せる改名も、文書だけの差ではない
+        self.git("commit", "-q", "-m", "改名")
+        self.assertIn("src/fix.py", push("--audited", audited)[1]["reason"])
+
+    def test_an_audit_named_by_the_conductor_must_have_allowed_delivery(self):
+        self.launcher_audits = self.auto_risk = False
+        tok = self.claim()
+        self.commit("src/fix.py")
+        audited = self.head()
+        for given in (audited, "HEAD", "0" * 40):
+            self.review_record(audited, audit=True, deliver="no")
+            self.assertEqual(self.publish(tok, "push:feat@1", "--reviewed", "none:x", "--risk", "低:x", "--audited", given)[0], 6, given)
+        self.review_record(audited, interrogate=True)
+        self.review_record(audited, audit=True, deliver="text", risk="中")
+        self.commit("README.md")
+        args = ("--reviewed", audited, "--delta", "低:文だけ", "--audited", audited, "--risk")
+        self.assertEqual(self.publish(tok, "push:feat@1", *args, "低:x")[0], 6)  # 前の監査の段も --risk と比べる
+        self.assertEqual(self.publish(tok, "push:feat@1", *args, "中:x")[0], 0)
+
     def test_push_and_pr_are_refused_when_the_risk_is_below_what_the_auditor_judged(self):
         # 指揮者が書く --risk を、HEAD の監査役が変更の全体で判定した段（記録の risk）より低くさせない（指示ファイルの追加と lint の除外の
         # 追加を、コードの変更が無いとして低で届けた。#90）。段の順は 低 < 中 < 高。push と pr の両方で、宣言と判定の 9 つの組を見る

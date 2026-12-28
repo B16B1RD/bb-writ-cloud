@@ -152,6 +152,12 @@ class TestLaunch(unittest.TestCase):
                 self.begin("--audit", out=gone)
                 self.assertEqual(self.finish({k: v for k, v in REPORT.items() if k != gone}, out=gone)[1]["status"], "fix")
 
+    def test_an_auditor_who_wants_only_wording_fixed_tells_the_conductor_how_to_deliver_without_another_audit(self):
+        self.begin("--audit")
+        r = self.finish({**REPORT, "deliver": "text"})[1]
+        self.assertEqual((r["status"], r["deliver"]), ("ok", "text"))
+        self.assertIn("--audited " + self.g("rev-parse", "HEAD"), json.dumps(r, ensure_ascii=False))
+
     def test_a_child_that_could_not_run_the_tests_is_not_ok(self):
         self.begin()
         r = self.finish({**REPORT, "execution": {"completed": "no", "commands": []}})[1]
