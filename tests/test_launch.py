@@ -158,6 +158,15 @@ class TestLaunch(unittest.TestCase):
         self.assertEqual((r["status"], r["deliver"]), ("ok", "text"))
         self.assertIn("--audited " + self.g("rev-parse", "HEAD"), json.dumps(r, ensure_ascii=False))
 
+    def test_an_auditor_who_did_not_say_what_was_run_is_not_offered_a_way_through_the_gate(self):
+        # 実行の欄の無い監査は --not-run でも数えないのに、届けられると案内した
+        for i, verdict in enumerate(("yes", "text")):
+            self.begin("--audit", out=f"n{i}")
+            r = self.finish({**{k: v for k, v in REPORT.items() if k != "execution"}, "deliver": verdict}, out=f"n{i}")[1]
+            self.assertEqual(r["status"], "not-run")
+            self.assertNotIn("届けて", r["next"])
+            self.assertIn("立て直す", r["next"])
+
     def test_a_child_that_could_not_run_the_tests_is_not_ok(self):
         self.begin()
         r = self.finish({**REPORT, "execution": {"completed": "no", "commands": []}})[1]

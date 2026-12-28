@@ -204,12 +204,12 @@ def not_prose(files: list) -> list:
 
 
 def audits_of(head: str, audited, d: Path, not_run: bool, then: str = "op run") -> tuple:
-    """(数える監査役の out, out ごとの危険度の判定, 記録が無いときの理由)。--audited が無ければ、HEAD を対象にした deliver: yes の記録だけ。
-    --audited <commit> があれば、その commit の deliver: text（文だけ直せば届けてよい）の記録を、その commit と HEAD の中身の差が人が読む文書だけの
+    """(数える監査役の out, out ごとの危険度の判定, 記録が無いときの理由)。HEAD を対象にした deliver: yes の記録があれば、それ。
+    無くて --audited <commit> があれば、その commit の deliver: text（文だけ直せば届けてよい）の記録を、その commit と HEAD の中身の差が人が読む文書だけの
     ときに数える（commit の本文だけを直して中身が同じときを含む）。yes の記録は数えない（後から足した文書が監査を通らずに出る）。
     挙がった文を本当に直したかは見ない。"""
-    if audited is None:
-        _, _, audits, unread, risks = reviews_of(head, not_run=not_run)
+    _, _, audits, unread, risks = reviews_of(head, not_run=not_run)
+    if audited is None or audits:
         return audits, risks, not_run_hint(head, role=2, then=then) + (f"。{unread}" if unread else "")
     commit = commit_of(d, audited) if re.fullmatch(r"[0-9a-f]{7,64}", audited) else None
     if not commit or not commit.startswith(audited):

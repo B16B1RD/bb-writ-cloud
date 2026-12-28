@@ -405,6 +405,8 @@ def judge(rec: dict, text: str) -> dict:
 def next_step(rec: dict) -> str | None:
     if rec["write"] or not rec.get("head"):
         return None
+    if rec["audit"] and rec["status"] == "not-run" and rec.get("execution") != "no":
+        return "監査役の報告に実行の欄（execution）が無く、関門に数えられない。監査役を立て直す"
     if rec["audit"] and rec["status"] in ("ok", "not-run"):
         return ("監査役の判定は届けてよい（deliver: yes）。監査は立て直さない" if rec.get("deliver") == "yes" else
                 f"監査役の判定は、文だけ直せば届けてよい（deliver: text）。挙がった文を直し、立て直さずに --audited {rec['head']}"

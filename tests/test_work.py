@@ -854,6 +854,10 @@ class TestReviewedCommit(unittest.TestCase):
         self.commit("docs/使い方.md")
         self.assertEqual(push("--audited", audited)[0], 0)
         good = self.head()
+        self.commit("src/again.py")
+        self.review_record(self.head(), audit=True)
+        self.assertEqual(push("--audited", audited)[0], 0)  # HEAD で立て直した監査があれば、前の --audited が残っていても通す
+        self.git("reset", "-q", "--hard", good)
         for name in ("src/more.py", "AGENTS.md", "skills/x/notes.md", ".github/x.md", "requirements.txt"):
             with self.subTest(name):
                 self.commit(name)
@@ -873,9 +877,11 @@ class TestReviewedCommit(unittest.TestCase):
         named = lambda c, *more: self.publish(tok, "push:feat@1", "--reviewed", "none:x", "--risk", "低:x", "--audited", c, *more)
         self.review_record(audited, audit=True, deliver="no")
         self.assertEqual(named(audited)[0], 6)
-        self.review_record(audited, audit=True, deliver="yes")  # yes の後に足した文書は、監査を通っていない
+        self.commit("src/more.py")
+        passed = self.head()
+        self.review_record(passed, audit=True, deliver="yes")  # yes の後に足した文書は、監査を通っていない
         self.commit("docs/install.md")
-        self.assertEqual(named(audited)[0], 6)
+        self.assertEqual(named(passed)[0], 6)
         self.git("reset", "-q", "--hard", audited)
         self.review_record(audited, audit=True, deliver="text", status="not-run", execution="no")
         rc, r = named(audited)
