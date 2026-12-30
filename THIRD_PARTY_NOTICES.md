@@ -8,9 +8,8 @@ bb-writ-cloud は [bb-writ](https://github.com/B16B1RD/bb-writ)（MIT、同じ�
 - 作者: Lauren Tan（poteto）
 - ライセンス: MIT（下に原文）
 - もとにしたもの:
-  - 原則 12 本（`skills/principle-` の attack-the-premise・encode-lessons-in-structure・experience-first・fix-root-causes・foundational-thinking・laziness-protocol・model-the-domain・never-block-on-the-human・prove-it-works・sequence-verifiable-units・subtract-before-you-add・test-behavior-not-implementation）。CLI ハーネス向けに日本語で書き直した
-  - 入口が依頼を読んで手引きを選ぶ形（pstack の `poteto-mode`）
-  - `correct`・`create-verification-skill`・`create-formal-verification-skill`・`interrogate`・`reflect` の考え方と名前（`create-formal-verification-skill` は 2026-10-30 に 0.15.36 を参照）
+  - `create-verification-skill`・`create-formal-verification-skill` の考え方と名前（`create-formal-verification-skill` は 2026-10-30 に 0.15.36 を参照）
+  - README の「プロジェクトの指示」の例の一部（原則の never-block-on-the-human・prove-it-works・fix-root-causes を短く書き直した）
 
 ```
 MIT License
@@ -40,4 +39,4 @@ SOFTWARE.
 
 - 出典: https://x.com/trq212/status/2073100352921215386
 - 作者: Thariq Shihipar
-- もとにしたもの: `unknowns`・`explore` の、分からないことを先に見つける進め方の考え方
+- もとにしたもの: `unknowns` の、分からないことを先に見つける進め方の考え方

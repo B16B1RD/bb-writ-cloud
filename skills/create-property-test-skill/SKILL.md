@@ -60,7 +60,7 @@ description: 入力の形・文字コード・大きさの約束（解析・変�
 
 ## 7. 範囲を分ける
 
-この検査は、一覧に無い揺れを見つけない。順序と止め方は `create-formal-verification-skill`、届ける前の審査は `interrogate` で別に通す。
+この検査は、一覧に無い揺れを見つけない。順序と止め方は `create-formal-verification-skill`、届ける前の審査（`/code-review` など）は別に通す。
 
 ## 8. 残す
 

@@ -6,8 +6,8 @@
     {
       "name": "bb-writ-cloud",
       "source": "./",
-      "description": "Claude の Projects のクラウドのスレッドで使う開発用のスキル集。普通の言葉の依頼を受け、実装・修正・調査を進め、実物で確かめた証拠を付けた draft PR を返す。",
-      "version": "0.4.1",
+      "description": "Claude の Projects のクラウドのスレッドで使う開発用のスキル集。作り始める前の探索と、文書・入力・処理の順序の確かめ方を足す。実装・審査・PR は標準の Claude に任せる。",
+      "version": "0.5.0",
       "author": { "name": "B16B1RD" }
     }
   ]
