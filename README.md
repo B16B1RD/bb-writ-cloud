@@ -28,7 +28,7 @@ Claude Desktop の Code モードの [Projects](https://code.claude.com/docs/en/
 
 ### 更新
 
-**自動的に同期** をオンにしていれば、新しいバージョンは、通常は自動で届きます。届かないときは、次の手順で更新します。
+**自動的に同期** をオンにしていれば、新しいバージョンは、通常は自動で届きます。届くまでに時間がかかることもあるので、プラグインの画面の **バージョン** を[変更履歴](CHANGELOG.md)の先頭と比べ、古ければ次の手順で更新します。
 
 1. プラグインの画面で、マーケットプレイス `bb-writ-cloud` の **アップデートを確認** を押します。
 2. プラグイン **Bb writ cloud** の画面を開き、**更新** を押します。確認の前は「最新バージョンです」と表示され、押せません。
@@ -73,13 +73,13 @@ claude plugin disable bb-writ-cloud@synced
 
 「1 人の利用者の VM で動く前提」の項目は、作る製品に合わせて直してください。公開するサービスなら、この 1 項目だけを消します。
 
-手元だけに置いた規則は、[クラウドのスレッドに届きません](https://code.claude.com/docs/en/claude-projects)。`~/.claude/CLAUDE.md` は手元の設定で、`CLAUDE.local.md` は Git に入れていないファイルなので、スレッドの checkout に含まれないためです。この 2 つのうち、クラウドでも守らせたい規則は、プロジェクトの指示へ移してください。
+手元だけに置いた規則は、[クラウドのスレッドに届きません](https://code.claude.com/docs/en/claude-projects)。`~/.claude/CLAUDE.md` は手元の設定で、`CLAUDE.local.md` は Git に入れていないファイルなので、スレッドの checkout に含まれないためです。この 2 つのうち、クラウドでも守らせたい規則は、プロジェクトの指示へ移してください。commit 済みの `CLAUDE.md` は、プロジェクトに追加したリポジトリのものがスレッドに届くので、移す必要はありません。
 
 ## 制限
 
 - このプラグインは、push やマージを止めません。指示は文なので、審査を飛ばす可能性は残ります。main は GitHub のブランチ保護で、PR と CI の成功を必須にして守ってください。
 - スレッドが作った PR では、Projects の [auto-fix](https://code.claude.com/docs/en/claude-code-on-the-web#auto-fix-pull-requests) が既定で有効です。CI の失敗やレビューに、依頼を待たずに対応することがあります。
-- クラウドのスレッドでは、`gh pr`・`gh issue`・`gh project` が 403 などで失敗します（2026-12-30 に確認）。PR と Issue は、`gh api "repos/<owner>/<repo>/pulls"` と `gh api "repos/<owner>/<repo>/issues"` で読めます（`issues` の結果には PR も混ざります）。`gh project` の代わりになる `gh api` の形は、見つかっていません。
+- クラウドのスレッドでは、`gh pr`・`gh issue`・`gh project` が 403 などで失敗します（2026-12-30 に確認）。PR と Issue は、`gh api "repos/<owner>/<repo>/pulls?state=all"` と `gh api "repos/<owner>/<repo>/issues?state=all"` で読めます。`state=all` を外すと、開いているものだけになります。1 回に返るのは 30 件までで、続きは `&page=2` で読みます。`issues` の結果には PR も混ざります。`gh project` の代わりになる `gh api` の形は、見つかっていません。
 
 ## 0.4 から上げる場合
 
