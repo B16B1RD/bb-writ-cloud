@@ -3614,6 +3614,25 @@ class TestSave(unittest.TestCase):
         self.assertEqual((rc, r["not_saved"]), (0, ["?? new.txt"]))
         self.assertIn("note_not_saved", r)
 
+    def test_a_file_a_clean_filter_transforms_is_not_named_as_not_saved(self):
+        """クラウドの git の包みは status で clean フィルタを走らせず、書き換えていないファイルを変更と出す。"""
+        self.g("config", "filter.up.clean", "tr a-z A-Z"), self.g("config", "filter.up.smudge", "tr A-Z a-z")
+        (self.repo / ".gitattributes").write_text("*.up filter=up\n")
+        (self.repo / "x.up").write_text("hello\n")
+        self.g("add", "."), self.g("commit", "-q", "-m", "up")
+        os.utime(self.repo / "x.up", (1, 1))
+        self.env["PATH"] = git_guard.without_filter(Path(self.tmp.name) / "guard", "up") + os.pathsep + self.env["PATH"]
+        self.assertEqual(self.g("status", "--porcelain"), "M x.up")  # 準備の確かめ（先頭の空白は g() が落とす）
+        rc, r = self.save()
+        self.assertEqual((rc, "not_saved" in r), (0, False), r)
+        (self.repo / "x.up").write_text("other\n")
+        self.assertEqual(self.save()[1]["not_saved"], [" M x.up"])
+        # フィルタの道具が無くて中身を比べられなくても、push の後で止まらず、作業の記録を PR に写す
+        self.g("config", "filter.up.clean", "no-such-tool"), self.g("config", "filter.up.required", "true")
+        rc, r = self.save("--title", "x")
+        self.assertEqual((rc, r["not_saved"], self.pr.exists()), (0, [" M x.up"], True), r)
+        self.assertIn("混ざりうる", r["not_saved_unchecked"])
+
     def test_the_ci_command_tells_success_failure_and_unfinished_apart(self):
         head = self.g("rev-parse", "HEAD")
         run = lambda status, end: {"name": "t", "status": status, "conclusion": end, "html_url": "u"}

@@ -1883,6 +1883,53 @@ class TestParallel(unittest.TestCase):
             self.skipTest(git_guard.REASON)
         self.assertEqual(ran(), {'a.bin'}, f'片付けの間にフィルタが走ったファイル: {sorted(ran())}')
 
+    def test_files_a_clean_filter_transforms_are_not_changes_when_status_does_not_run_the_filter(self):
+        """クラウドの git の包みは status で clean フィルタを走らせず、中身を変えるフィルタの掛かるファイルを、書き換えていなくても変更と出す。
+        それを未保存の変更と数え、統合と片付けを拒んだ。本当の書き換え（大きさも更新時刻も同じものを含む）は、前と同じく拒んで残す。"""
+        def upper(r):
+            self.git(r, 'config', 'filter.up.clean', 'tr a-z A-Z')
+            self.git(r, 'config', 'filter.up.smudge', 'tr A-Z a-z')
+            self.git(r, 'config', 'filter.up.required', 'true')
+            self.git(r, 'config', 'core.trustctime', 'false')  # 更新時刻と大きさをそろえた書き換えを、stat で見分けさせない
+            (r / '.gitattributes').write_text('*.up filter=up\n')
+            (r / 'x.up').write_text('hello\n')
+            self.git(r, 'add', '.gitattributes', 'x.up')
+            self.git(r, 'commit', '-qm', 'フィルタを通すファイル')
+
+        plain_env = dict(self.env)
+        bare = {**plain_env, 'PATH': git_guard.without_filter(Path(self.tmp.name) / 'guard', 'up') + os.pathsep + plain_env['PATH']}
+        P = (int(time.time()) - 1000) * 10**9
+        for name, flags, content, at, kept in (
+                ('as checked out', [], None, P, False), ('only touched', [], None, P + 10**9, False),
+                ('flagged', ['--skip-worktree'], None, P, False), ('flagged and touched', ['--assume-unchanged'], None, P + 10**9, False),
+                ('rewritten', [], 'other text\n', P + 10**9, True), ('rewritten with the same stat', [], 'jello\n', P, True),
+                ('flagged and rewritten with the same stat', ['--skip-worktree'], 'jello\n', P, True)):
+            with self.subTest(name):
+                self.fresh_repo('repo-up-' + name.replace(' ', '-'), upper)
+                a = self.start()
+                d = Path(a['dir'])
+                head = self.change(a, 'c')
+                # ファイルと index の更新時刻を同じ秒にそろえ、git に stat だけで決めさせず、中身を比べさせる
+                os.utime(d / 'x.up', ns=(P, P))
+                self.git(d, 'update-index', '-q', '--refresh')
+                for f in flags:
+                    self.git(d, 'update-index', f, 'x.up')
+                os.utime(self.git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'index'), ns=(P, P))
+                if content:
+                    (d / 'x.up').write_text(content)
+                os.utime(d / 'x.up', ns=(at, at))
+                self.env = bare
+                try:
+                    # 準備の確かめ: フィルタを走らせない status は、フラグが無ければ、どの場面でも変更と出す（先頭の空白は git() が落とす）
+                    self.assertEqual(self.handbook_status(d), '' if flags else 'M x.up')
+                    self.integrate(a, a['base'], head, code=6 if kept and not flags else 0)
+                    self.w('task', 'cleanup', '--dir', d, '--token', a['token'], '--saved', 'main', code=6 if kept else 0)
+                finally:
+                    self.env = plain_env
+                self.assertEqual(d.exists(), kept)
+                if kept:
+                    self.assertEqual((d / 'x.up').read_text(), content)
+
     def test_cleanup_keeps_a_flagged_file_whose_only_change_is_its_line_endings(self):
         """core.autocrlf=input で、フラグ付きのファイルの改行だけを LF から CRLF に書き換えた作業場所は、拒む。この書き換えは git add しても
         index が変わらないが、大きさが変わるので、フラグの無いファイルなら git status は変更と出す。フラグ付きのファイルも同じに扱う

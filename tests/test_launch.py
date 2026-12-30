@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import process_limit  # noqa: E402,F401
+import git_guard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCH, WORK = ROOT / "scripts" / "launch.py", ROOT / "scripts" / "work.py"
@@ -93,6 +94,22 @@ class TestLaunch(unittest.TestCase):
         self.assertEqual(((w / "a.txt").exists(), (w / "b.txt").exists()), (False, True))
         rc, r = self.finish({**REPORT, "evidence": [{"what": "w", "where": "b.txt:1"}]})
         self.assertEqual((rc, r["head"]), (0, None), r)
+
+    def test_a_file_a_clean_filter_transforms_does_not_cost_the_record_its_head(self):
+        """クラウドの git の包みは status で clean フィルタを走らせず、書き換えていないファイルを変更と出す。記録の head が空になり、
+        監査を通しても push の関門が数えなかった。"""
+        self.g("config", "filter.up.clean", "tr a-z A-Z"), self.g("config", "filter.up.smudge", "tr A-Z a-z")
+        (self.repo / ".gitattributes").write_text("*.up filter=up\n")
+        (self.repo / "x.up").write_text("hello\n")
+        self.g("add", ".gitattributes", "x.up"), self.g("commit", "-q", "-m", "up")
+        os.utime(self.repo / "x.up", (1, 1))
+        self.env["PATH"] = git_guard.without_filter(self.t / "guard", "up") + os.pathsep + self.env["PATH"]
+        self.assertEqual(self.g("status", "--porcelain"), "M x.up")  # 準備の確かめ（先頭の空白は g() が落とす）
+        self.begin("--audit", out="same")
+        self.assertEqual(self.finish(out="same")[1]["head"], self.g("rev-parse", "HEAD"))
+        (self.repo / "x.up").write_text("other\n")
+        self.begin("--audit", out="changed")
+        self.assertIsNone(self.finish(out="changed")[1]["head"])
 
     def test_the_prompt_names_the_place_the_contract_and_the_report_and_the_agent_gets_the_model_of_the_role(self):
         for flags, model in ((("--audit",), "opus"), (("--write", "--hardest"), "fable"), (("--model", "fable"), "fable")):
