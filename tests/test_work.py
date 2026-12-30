@@ -3627,14 +3627,16 @@ class TestSave(unittest.TestCase):
 class TestCiWait(unittest.TestCase):
     """work.py ci の待ち時間。gh の応答と時計だけを偽にし、実際には待たない。"""
 
-    def wait(self, runs_at, seconds=540, reply=0):
+    def wait(self, runs_at, seconds=540, reply=0, commit=(0, {"sha": "c" * 40}, "")):
         """runs_at(経過秒) が返す実行の一覧（None なら gh の失敗）で ci_wait を動かし、(結果, 終了コード, 待った秒数) を返す。
-        reply は gh の応答にかかる秒数。"""
+        reply は実行の一覧の応答にかかる秒数。commit は、commit を尋ねたときの gh_api の答え。"""
         sys.path.insert(0, str(WORK.parent))
         import work
         now = [1000.0]
 
-        def gh_api(*_a, **_k):
+        def gh_api(_at, path, **_k):
+            if path == "repos/o/r/commits/" + "c" * 40:
+                return commit
             runs = runs_at(now[0] - 1000)
             now[0] += reply
             return (1, None, "HTTP 502") if runs is None else (0, {"workflow_runs": runs}, "")
@@ -3656,6 +3658,18 @@ class TestCiWait(unittest.TestCase):
     def test_no_runs_at_all_returns_after_a_minute_instead_of_the_whole_limit(self):
         res, code, waited = self.wait(lambda t: [])
         self.assertEqual((res["runs"], code, waited), ([], 3, 60))
+
+    def test_no_runs_says_whether_the_commit_was_pushed(self):
+        """push し忘れた commit でも「実行が 1 つも無い」とだけ返し、CI が動かない変更と見分けられなかった。"""
+        none = "実行が 1 つも無い（まだ作られていないか、この変更では動かない）"
+        for commit, want in (
+                ((0, {"sha": "c" * 40}, ""), none),
+                ((1, {"message": "No commit found", "status": "422"}, "gh: No commit found for SHA: c (HTTP 422)"),
+                 "commit cccccccccccc が GitHub の o/r に無い（push していない）。push してから待つ"),
+                ((1, None, "gh: Bad Gateway (HTTP 502)"), none + "。push 済みかは確かめられない: gh: Bad Gateway (HTTP 502)")):
+            with self.subTest(commit=commit):
+                res, code, waited = self.wait(lambda t: [], commit=commit)
+                self.assertEqual((res["reason"], res["runs"], code, waited), (want, [], 3, 60))
 
     def test_no_runs_with_a_shorter_limit_returns_at_that_limit(self):
         self.assertEqual(self.wait(lambda t: [], seconds=20)[1:], (3, 20))
