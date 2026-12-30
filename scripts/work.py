@@ -542,10 +542,20 @@ def ci_wait(a) -> tuple:
             break
         time.sleep(min(15, max(limit - waited, 0.1)))
     rows = [{"name": r.get("name"), "status": r.get("status"), "conclusion": r.get("conclusion"), "url": r.get("html_url")} for r in runs or []]
-    if not rows or any(r["status"] != "completed" for r in rows):
-        return {"ok": False, "commit": head, "runs": rows, "reason": "まだ終わっていない" if rows else "実行が 1 つも無い（まだ作られていないか、この変更では動かない）"}, 3
+    if not rows:
+        return {"ok": False, "commit": head, "runs": rows, "reason": no_runs_reason(a.dir, here["repo"], head)}, 3
+    if any(r["status"] != "completed" for r in rows):
+        return {"ok": False, "commit": head, "runs": rows, "reason": "まだ終わっていない"}, 3
     ok = all(r["conclusion"] in CI_OK for r in rows)
     return {"ok": ok, "commit": head, "runs": rows}, 0 if ok else 6
+
+
+def no_runs_reason(at: Path, repo: str, head: str) -> str:
+    """commit head の実行が 1 つも無い理由。GitHub は、持っていない commit を尋ねると 422 を返す。"""
+    rc, _, err = gh_api(at, f"repos/{repo}/commits/{head}")
+    if rc and "HTTP 422" in err:
+        return f"commit {head[:12]} が GitHub の {repo} に無い（push していない）。push してから待つ"
+    return "実行が 1 つも無い（まだ作られていないか、この変更では動かない）" + (f"。push 済みかは確かめられない: {err}" if rc else "")
 
 
 def ci_not_passed(d: Path, frm: Path, repo: str):
