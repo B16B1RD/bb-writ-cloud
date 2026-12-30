@@ -3627,6 +3627,11 @@ class TestSave(unittest.TestCase):
         self.assertEqual((rc, "not_saved" in r), (0, False), r)
         (self.repo / "x.up").write_text("other\n")
         self.assertEqual(self.save()[1]["not_saved"], [" M x.up"])
+        # フィルタの道具が無くて中身を比べられなくても、push の後で止まらず、作業の記録を PR に写す
+        self.g("config", "filter.up.clean", "no-such-tool"), self.g("config", "filter.up.required", "true")
+        rc, r = self.save("--title", "x")
+        self.assertEqual((rc, r["not_saved"], self.pr.exists()), (0, [" M x.up"], True), r)
+        self.assertIn("混ざりうる", r["not_saved_unchecked"])
 
     def test_the_ci_command_tells_success_failure_and_unfinished_apart(self):
         head = self.g("rev-parse", "HEAD")

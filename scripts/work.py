@@ -621,7 +621,11 @@ def save(a, r: Path) -> tuple:
         return {"ok": False, "reason": f"push が通らない（強制はしない）: {err[-300:]}"}, 6
     res = {"ok": True, "branch": branch, "commit": commit_of(d, "HEAD")}
     p = subprocess.run(["git", "-C", str(d), "status", "--porcelain", "-z", "--no-renames"], stdin=subprocess.DEVNULL, capture_output=True)
-    dirty = real_changes(d, [e for e in p.stdout.split(b"\0") if e])
+    dirty = [e for e in p.stdout.split(b"\0") if e]
+    try:
+        dirty = real_changes(d, dirty)
+    except (ValueError, OSError) as e:  # push は済んだ。ここで止まると、作業の記録が PR に写らない
+        res["not_saved_unchecked"] = f"not_saved に、書き換えていないファイルが混ざりうる（中身を比べられない: {e}）"
     if dirty:
         res["not_saved"] = [e.decode("utf-8", "backslashreplace") for e in dirty[:20]]
     if here["github"] and (pr or a.title):
@@ -873,6 +877,7 @@ def real_changes(d, entries, index=None):
     index（None なら d の index）。クラウドのスレッドの git の包み（Claude Code の rm-guard）は、status でリポジトリの clean フィルタを
     走らせず、生の中身を index と比べるので、中身を変えるフィルタの掛かるファイルが、書き換えていなくても「 M」に出る。包みが素の git に
     渡す update-index --refresh に、index の写しの上で判定し直させる（変更の見方は素の git status と同じ。元の index は書かない）。
+    このとき、リポジトリの設定の clean フィルタが走る。素の git の status が走らせるものと同じで、フィルタを通さないと変更かを決められない。
     1 つでも本当に変わっていれば、どの欄も除かない（git は残りがどれかを、改行を含む道筋でも分かる形では出さない）。"""
     found = [e for e in entries if e[:3] == b' M ']
     if not found:
@@ -894,7 +899,8 @@ def real_changes(d, entries, index=None):
 
 
 def clean(d, ignored=False, child=False):
-    """作業ツリーの根 d に、未保存の変更が無いか。命令を走らせない形の status（QUIET、hooks を走らせない --no-optional-locks）で見る。
+    """作業ツリーの根 d に、未保存の変更が無いか。fsmonitor と hooks を走らせない形の status（QUIET、--no-optional-locks）で見る
+    （filter は走る。real_changes）。
     child（書く子が書けた作業場所）では、入れ子のリポジトリの設定を読まないよう、サブモジュールの中に入らない
     （--ignore-submodules=dirty。サブモジュールが別の commit を指す変更は数える）。
     無視するものの行のうち、Claude Code の空の置き場（claude_staging_only）だけは数えない。
