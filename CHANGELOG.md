@@ -1,5 +1,15 @@
 # 変更履歴
 
+## 0.5.0 - 2026-12-30
+
+スキルを 39 本から 5 本に減らした。実装・審査・PR の作成は、標準の Claude に任せる。**0.4 と互換性が無い。** プロジェクトの指示に「まず `bb-writ` スキルを使う」と書いている場合は、README の「プロジェクトの指示」の例に置き換える。
+
+- 残したスキル：`unknowns`、`create-verification-skill`、`create-property-test-skill`、`create-formal-verification-skill`、`check-docs`（`playbook-docs-skill` から名前を変え、文書の確かめだけに短くした）。
+- 消したスキル：入口（`bb-writ`・`conduct`）、手引き（`playbook-*`）、原則（`principle-*` の 18 本）、`delegate`、`interrogate`、`reflect`、`correct`。`explore` は `unknowns` に合わせた。
+- 原則のうち 8 本は、短い文にして README の「プロジェクトの指示」の例に移した。消したスキルの元の文は、commit `e69fdae` の `skills/` にある。
+- `scripts/launch.py`・`scripts/work.py` と、関門を通さない push・PR・マージなどを拒否する hook を消した。push の前の審査は強制されなくなるので、main は GitHub のブランチ保護で守る。
+- 0.4.1 の後に main で直した `work.py`・`launch.py` の不具合 2 件（#4・#5）は、スクリプトごと無くなった。
+
 ## 0.4.1 - 2026-12-28
 
 - 審査・検証の子が動いている間も、次の変更を書けるようにした。途中で足した依頼を、審査の終わりまで待たせない。再審査の後にまた依頼が足されたら、足した分に 1 人ずつ審査役を立てられる。始めた後に対象が変わっても、審査の記録は無効にならない。
