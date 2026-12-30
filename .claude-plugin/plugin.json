@@ -1,6 +1,6 @@
 {
   "name": "bb-writ-cloud",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Claude の Projects のクラウドのスレッドで使う開発用のスキル集。普通の言葉の依頼を受け、実装・修正・調査を進め、実物で確かめた証拠を付けた draft PR を返す。",
   "license": "MIT",
   "author": { "name": "B16B1RD" }
