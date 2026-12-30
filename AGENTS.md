@@ -17,5 +17,5 @@ Claude の Projects のクラウドのスレッドで、標準の Claude に足�
 - スキルや指示の文を足すのは、実際のスレッドで困った例を再現したときだけにする。足す前に、削って直せないかを見る。
 - 0.5.0 で消したもの（原則 18 本、手引き、関門のスクリプト）は、commit `e69fdae` に全部ある（例：`git show e69fdae:skills/principle-fail-loud/SKILL.md`）。消した原則が防いでいた失敗が出たら、スキルに戻さず、README の指示の例に 1 文で足す。
 - スキルの文の効果は、新しいセッションで流して確かめる。題材に答えを書かない。
-- バージョンは `.claude-plugin/plugin.json`・`.claude-plugin/marketplace.json`・`CHANGELOG.md` を一緒に上げる。上げた変更が main に入ると、利用者に届く。
+- バージョンは `.claude-plugin/plugin.json`・`.claude-plugin/marketplace.json`・`CHANGELOG.md` を一緒に上げる。上げた変更が main に入ると、利用者に届く。バージョンは PR のマージで出す。main へ直接 push した 0.4.0 は、自動の同期では届かず、手で更新すると入った。
 - テスト：`python3 -B tests/test_distribution.py`
