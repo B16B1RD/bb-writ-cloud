@@ -31,6 +31,7 @@ import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+from work import real_changes  # noqa: E402  上の行の後に読む（プラグインの置き場に __pycache__ を作らない）
 
 NAME = "bb-writ-cloud"
 # 役割ごとの、Agent ツールに渡すモデル（親が --model を渡せば、それが勝つ）
@@ -339,10 +340,12 @@ def clean_head(cwd: Path) -> str | None:
     子が見たものを commit に結び付け、work.py の --reviewed・監査の関門がこの記録と照らす。"""
     try:
         head = git(cwd, "rev-parse", "--verify", "HEAD^{commit}")
-        status = git(cwd, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty")
-    except (OSError, subprocess.SubprocessError):
+        status = git(cwd, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=dirty")
+        if head.returncode or status.returncode or real_changes(cwd, [os.fsencode(e) for e in status.stdout.split("\0") if e]):
+            return None
+    except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    return None if head.returncode or status.returncode or status.stdout.strip() else head.stdout.strip()
+    return head.stdout.strip()
 
 
 def snapshot(cwd: Path, place: Path) -> Path:

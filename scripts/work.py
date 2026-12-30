@@ -620,9 +620,10 @@ def save(a, r: Path) -> tuple:
     if rc:
         return {"ok": False, "reason": f"push が通らない（強制はしない）: {err[-300:]}"}, 6
     res = {"ok": True, "branch": branch, "commit": commit_of(d, "HEAD")}
-    dirty = sh(["git", "status", "--porcelain"], d)[1]
+    p = subprocess.run(["git", "-C", str(d), "status", "--porcelain", "-z", "--no-renames"], stdin=subprocess.DEVNULL, capture_output=True)
+    dirty = real_changes(d, [e for e in p.stdout.split(b"\0") if e])
     if dirty:
-        res["not_saved"] = dirty.splitlines()[:20]
+        res["not_saved"] = [e.decode("utf-8", "backslashreplace") for e in dirty[:20]]
     if here["github"] and (pr or a.title):
         fields = {"title": WIP + a.title.strip()} if a.title else {}
         if pr:
@@ -867,6 +868,31 @@ def remove_tree(d):
     shutil.rmtree(d, **({'onexc': failed} if sys.version_info >= (3, 12) else {'onerror': failed}))
 
 
+def real_changes(d, entries, index=None):
+    """git status --porcelain -z の欄 entries から、中身の変わっていない追跡ファイルの欄（「 M」）を除いたもの。index は status が見た
+    index（None なら d の index）。クラウドのスレッドの git の包み（Claude Code の rm-guard）は、status でリポジトリの clean フィルタを
+    走らせず、生の中身を index と比べるので、中身を変えるフィルタの掛かるファイルが、書き換えていなくても「 M」に出る。包みが素の git に
+    渡す update-index --refresh に、index の写しの上で判定し直させる（変更の見方は素の git status と同じ。元の index は書かない）。
+    1 つでも本当に変わっていれば、どの欄も除かない（git は残りがどれかを、改行を含む道筋でも分かる形では出さない）。"""
+    found = [e for e in entries if e[:3] == b' M ']
+    if not found:
+        return entries
+    top = os.fsencode(git(d, 'rev-parse', '--show-toplevel'))
+    # サブモジュールの中の変更も「 M」に出るが、update-index は中を見ないので、除く候補にしない
+    unsure = {e for e in found if os.path.isfile(os.path.join(top, e[3:])) and not os.path.islink(os.path.join(top, e[3:]))}
+    if not unsure:
+        return entries
+    with tempfile.TemporaryDirectory() as scratch:
+        copy = os.path.join(scratch, 'index')
+        # 更新時刻も写す。git は、index と同じ秒に書き換えたファイルを、index の更新時刻で見分けて中身を比べる
+        shutil.copy2(index or git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'index'), copy)
+        p = subprocess.run(['git', '-C', str(d), *QUIET, '-c', 'core.hooksPath=/dev/null', 'update-index', '--refresh'],
+                           stdin=subprocess.DEVNULL, capture_output=True, env={**os.environ, 'GIT_INDEX_FILE': copy})
+    if p.returncode not in (0, 1):  # 1 は、変わったファイルがある
+        raise ValueError(os.fsdecode(p.stderr).strip() or 'git が失敗した')
+    return entries if p.returncode else [e for e in entries if e not in unsure]
+
+
 def clean(d, ignored=False, child=False):
     """作業ツリーの根 d に、未保存の変更が無いか。命令を走らせない形の status（QUIET、hooks を走らせない --no-optional-locks）で見る。
     child（書く子が書けた作業場所）では、入れ子のリポジトリの設定を読まないよう、サブモジュールの中に入らない
@@ -891,7 +917,8 @@ def clean(d, ignored=False, child=False):
     if p.returncode:
         raise ValueError(os.fsdecode(p.stderr).strip() or 'git が失敗した')
     # 1 欄は「XY 道筋」（道筋はリポジトリの根から、引用しない）。改名の元の道筋の欄は、改名の欄で数え終わっている
-    if not all(e[:3] == b'!! ' and claude_staging_only(os.path.join(os.fsencode(d), e[3:])) for e in p.stdout.split(b'\0') if e):
+    if not all(e[:3] == b'!! ' and claude_staging_only(os.path.join(os.fsencode(d), e[3:]))
+               for e in real_changes(d, [e for e in p.stdout.split(b'\0') if e])):
         return False
     # status に Claude Code の空の置き場しか出ないので、歩く木に無視する大きな置き場は無い（初期化したサブモジュールの中は除く。その中の無視するものも歩く）
     rel = unopened_dir(d) if ignored else None
@@ -948,7 +975,7 @@ def hidden_change(d, child):
             if p.returncode:
                 raise ValueError(os.fsdecode(p.stderr).strip() or 'git が失敗した')
             # 1 欄は「XY 道筋」
-            return next((e[3:] for e in p.stdout.split(b'\0') if e), None)
+            return next((e[3:] for e in real_changes(d, [e for e in p.stdout.split(b'\0') if e], env['GIT_INDEX_FILE'])), None)
         # 見方 1。1 回の呼び出しに 2 つのフラグを書くと、assume-unchanged しか外れない
         for flag in ('--no-skip-worktree', '--no-assume-unchanged'):
             update(flag, '-z', '--stdin', entries=paths)
